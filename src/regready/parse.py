@@ -68,6 +68,8 @@ import re
 import sys
 from pathlib import Path
 
+import roman
+
 from regready.corpus import ACTS
 
 IN_DIR = Path("data/cleaned")
@@ -137,12 +139,7 @@ def number_key(number: str) -> tuple[int, str]:
     if number.isdigit() or number[:-1].isdigit():
         digits = number.rstrip("abcdefghijklmnopqrstuvwxyz")
         return int(digits), number[len(digits):]
-    values = {"I": 1, "V": 5, "X": 10, "L": 50}
-    total = 0
-    for char, following in zip(number, number[1:] + " "):
-        value = values[char]
-        total += -value if values.get(following, 0) > value else value
-    return total, ""
+    return roman.fromRoman(number), ""
 
 
 class Parser:

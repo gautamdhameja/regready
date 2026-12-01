@@ -1,0 +1,60 @@
+"""BM25 and expansion rules, tested on small hand-made inputs."""
+
+from regready.chunk import build
+from regready.parse import make_cite
+from regready.retrieve import Units, bm25_index, expand, search, tokenize
+
+
+def test_tokenize_splits_identifiers():
+    assert tokenize(["Article 6(1), point (a), of Regulation (EU) 2016/679"]) == [
+        ["article", "6", "1", "point", "a", "of", "regulation", "eu", "2016", "679"]]
+
+
+def test_rare_terms_outrank_common_ones():
+    index = bm25_index(["data breach notification", "data processing", "data subject"])
+    assert search(index, "data breach", 3)[0] == 0
+
+
+def test_documents_without_query_terms_are_left_out():
+    assert search(bm25_index(["data breach", "processing"]), "breach", 10) == [0]
+
+
+def block(seq, text, paragraph=None, point=None, kind="text"):
+    return {"seq": seq, "act": "ai_act", "unit": "article", "number": "5", "part": None,
+            "paragraph": paragraph, "point": point, "kind": kind, "text": text,
+            "title": "Prohibited AI practices", "chapter": "II", "section": None,
+            "version_date": "2026-07-27", "cite": make_cite("ai_act", "article", "5", None, paragraph, point)}
+
+
+BLOCKS = [block(0, "Prohibited AI practices", kind="title"),
+          block(1, "The following shall be prohibited:", "1"),
+          block(2, "emotion recognition;", "1", "f"),
+          block(3, "real-time remote biometric identification.", "1", "h"),
+          block(4, "Member States may decide.", "2")]
+UNITS = Units(BLOCKS)
+CHUNKS = {c["blocks"][0]: c for c in build(BLOCKS)}
+
+
+def test_point_piece_carries_its_lead_in():
+    [piece] = expand([CHUNKS[2]], "point", UNITS)
+    assert piece["text"] == ("AI Act, Article 5(1)(f), Prohibited AI practices\n"
+                             "The following shall be prohibited:\nemotion recognition;")
+
+
+def test_chunks_of_one_paragraph_become_one_piece():
+    pieces = expand([CHUNKS[2], CHUNKS[3], CHUNKS[4]], "paragraph", UNITS)
+    assert [p["blocks"] for p in pieces] == [[1, 2, 3], [4]]
+    assert pieces[0]["text"].split("\n")[0] == "AI Act, Article 5(1), Prohibited AI practices"
+
+
+def test_blocks_already_in_context_are_left_out():
+    # The point comes first, then the lead-in block, which expands to the
+    # whole paragraph at point level. Only the blocks not yet seen are added.
+    pieces = expand([CHUNKS[2], CHUNKS[1]], "point", UNITS)
+    assert [p["blocks"] for p in pieces] == [[2], [1, 3]]
+
+
+def test_article_level_takes_the_whole_article():
+    [piece] = expand([CHUNKS[4], CHUNKS[2]], "article", UNITS)
+    assert piece["blocks"] == [1, 2, 3, 4]
+    assert piece["words"] == len(piece["text"].split())

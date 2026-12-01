@@ -15,14 +15,14 @@ Cleaning steps:
   3. Join an item that continues a sentence across a page break onto the
      item before it.
 
-This module reads docling JSON as plain data and does not import docling.
-
 Run: uv run python -m regready.clean
 """
 
 import json
 import re
 from pathlib import Path
+
+from docling_core.types.doc import ContentLayer, DoclingDocument, TableItem, TextItem
 
 IN_DIR = Path("data/extracted")
 OUT_DIR = Path("data/cleaned")
@@ -53,27 +53,16 @@ FOOTNOTE = re.compile(r"^\(\s+\d+\s+\)|^\(\*\)")
 SEPARATOR = re.compile(r"^_{3,}$")
 
 
-def lookup(doc: dict, ref: str) -> dict:
-    """The node a docling reference such as "#/texts/12" points to."""
-    _, kind, index = ref.split("/")
-    return doc[kind][int(index)]
-
-
-def walk(doc: dict, node: dict):
-    """Yield text and table nodes under node, in reading order."""
-    for child in node.get("children", []):
-        item = lookup(doc, child["$ref"])
-        if item.get("label") == "table":
+def walk(doc: DoclingDocument):
+    """Yield text and table items in reading order, in every content layer,
+    so that items outside the body can be checked."""
+    for item, _ in doc.iterate_items(included_content_layers=set(ContentLayer), traverse_pictures=True):
+        if isinstance(item, (TextItem, TableItem)):
             yield item
-            continue  # cell text is read from the table grid
-        if "text" in item:
-            yield item
-        yield from walk(doc, item)
 
 
-def table_text(table: dict) -> str:
-    rows = table["data"]["grid"]
-    return "\n".join(" | ".join(clean_text(cell["text"]) for cell in row) for row in rows)
+def table_text(table: TableItem) -> str:
+    return "\n".join(" | ".join(clean_text(cell.text) for cell in row) for row in table.data.grid)
 
 
 def clean_text(text: str) -> str:
@@ -83,25 +72,24 @@ def clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def clean(doc: dict) -> tuple[list[dict], list[dict]]:
+def clean(doc: DoclingDocument) -> tuple[list[dict], list[dict]]:
     """Return the cleaned items and the skipped items that need review."""
     items, review = [], []
-    for node in walk(doc, doc["body"]):
-        page = node["prov"][0]["page_no"] if node.get("prov") else None
+    for node in walk(doc):
+        page = node.prov[0].page_no if node.prov else None
+        label = node.label.value
 
-        if node.get("content_layer") != "body":
-            if not PAGE_STAMP.search(node.get("text", "")):
-                review.append({"label": node["label"], "text": node["text"], "page": page})
+        if node.content_layer != ContentLayer.BODY:
+            text = getattr(node, "text", "")
+            if not PAGE_STAMP.search(text):
+                review.append({"label": label, "text": text, "page": page})
             continue
 
-        if node["label"] == "table":
-            text = table_text(node)
-        else:
-            text = clean_text(node["text"])
+        text = table_text(node) if isinstance(node, TableItem) else clean_text(node.text)
         if not text or BODY_STAMP.match(text) or SEPARATOR.match(text):
             continue  # a consolidation marker, page stamp or rule line only
 
-        item = {"label": node["label"], "text": text, "marker": node.get("marker", ""), "page": page}
+        item = {"label": label, "text": text, "marker": getattr(node, "marker", None) or "", "page": page}
 
         # A footnote always starts with its marker. Docling misses some
         # footnotes, and once labelled DORA Article 31(1), point (a), as a
@@ -132,7 +120,7 @@ def main() -> None:
     for path in sorted(IN_DIR.glob("*.json")):
         if path.name.endswith(".meta.json"):
             continue
-        items, review = clean(json.loads(path.read_text()))
+        items, review = clean(DoclingDocument.load_from_json(path))
         with open(OUT_DIR / f"{path.stem}.jsonl", "w") as f:
             for item in items:
                 f.write(json.dumps(item, ensure_ascii=False) + "\n")

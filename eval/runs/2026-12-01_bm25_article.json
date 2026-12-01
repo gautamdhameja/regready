@@ -1,0 +1,494 @@
+{
+  "date": "2026-12-01",
+  "name": "bm25_article",
+  "settings": {
+    "chunking": "small chunks (chunk.py)",
+    "expansion": "article",
+    "retrieval": "bm25",
+    "bm25": {
+      "library": "bm25s 0.3.16",
+      "method": "lucene",
+      "k1": 1.2,
+      "b": 0.75,
+      "token_pattern": "(?u)\\b\\w+\\b",
+      "stopwords": null,
+      "stemmer": null
+    },
+    "depth": 100,
+    "models": null
+  },
+  "summary": {
+    "overall": {
+      "questions": 19,
+      "recall@750": 0.224,
+      "full_recall@750": 0.211,
+      "recall@1500": 0.241,
+      "full_recall@1500": 0.211,
+      "recall@3000": 0.36,
+      "full_recall@3000": 0.316,
+      "mrr": 0.365,
+      "ndcg@10": 0.34
+    },
+    "lookup": {
+      "questions": 4,
+      "recall@750": 0.25,
+      "full_recall@750": 0.25,
+      "recall@1500": 0.25,
+      "full_recall@1500": 0.25,
+      "recall@3000": 0.25,
+      "full_recall@3000": 0.25,
+      "mrr": 0.253,
+      "ndcg@10": 0.25
+    },
+    "definition": {
+      "questions": 3,
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "recall@3000": 0.333,
+      "full_recall@3000": 0.333,
+      "mrr": 0.209,
+      "ndcg@10": 0.31
+    },
+    "identifier": {
+      "questions": 3,
+      "recall@750": 0.667,
+      "full_recall@750": 0.667,
+      "recall@1500": 0.667,
+      "full_recall@1500": 0.667,
+      "recall@3000": 0.667,
+      "full_recall@3000": 0.667,
+      "mrr": 0.733,
+      "ndcg@10": 0.667
+    },
+    "version": {
+      "questions": 5,
+      "recall@750": 0.2,
+      "full_recall@750": 0.2,
+      "recall@1500": 0.2,
+      "full_recall@1500": 0.2,
+      "recall@3000": 0.4,
+      "full_recall@3000": 0.4,
+      "mrr": 0.299,
+      "ndcg@10": 0.336
+    },
+    "cross_act": {
+      "questions": 4,
+      "recall@750": 0.062,
+      "full_recall@750": 0.0,
+      "recall@1500": 0.146,
+      "full_recall@1500": 0.0,
+      "recall@3000": 0.208,
+      "full_recall@3000": 0.0,
+      "mrr": 0.402,
+      "ndcg@10": 0.214
+    }
+  },
+  "questions": [
+    {
+      "id": "q001",
+      "type": "lookup",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:article:50::1:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:article:50::1:"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "ai_act:article:50::1:"
+      ],
+      "mrr": 0.0125,
+      "ndcg@10": 0.0
+    },
+    {
+      "id": "q002",
+      "type": "lookup",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "gdpr:article:33::1:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "gdpr:article:33::1:"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "gdpr:article:33::1:"
+      ],
+      "mrr": 0.0,
+      "ndcg@10": 0.0
+    },
+    {
+      "id": "q003",
+      "type": "lookup",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "data_act:article:4::1:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "data_act:article:4::1:"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "data_act:article:4::1:"
+      ],
+      "mrr": 0.0,
+      "ndcg@10": 0.0
+    },
+    {
+      "id": "q004",
+      "type": "lookup",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q005",
+      "type": "definition",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "gdpr:article:4::1:",
+        "gdpr:article:4::5:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "gdpr:article:4::1:",
+        "gdpr:article:4::5:"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "gdpr:article:4::1:",
+        "gdpr:article:4::5:"
+      ],
+      "mrr": 0.043478260869565216,
+      "ndcg@10": 0.0
+    },
+    {
+      "id": "q006",
+      "type": "definition",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:article:3::4:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:article:3::4:"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "ai_act:article:3::4:"
+      ],
+      "mrr": 0.25,
+      "ndcg@10": 0.43067655807339306
+    },
+    {
+      "id": "q007",
+      "type": "definition",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "data_act:article:2::6:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "data_act:article:2::6:"
+      ],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 0.3333333333333333,
+      "ndcg@10": 0.5
+    },
+    {
+      "id": "q008",
+      "type": "identifier",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:annex:III:::"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:annex:III:::"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "ai_act:annex:III:::"
+      ],
+      "mrr": 0.2,
+      "ndcg@10": 0.38685280723454163
+    },
+    {
+      "id": "q009",
+      "type": "identifier",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 0.6131471927654584
+    },
+    {
+      "id": "q010",
+      "type": "identifier",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q011",
+      "type": "version",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:article:113:::c",
+        "ai_act:annex:III::4:a"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:article:113:::c",
+        "ai_act:annex:III::4:a"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "ai_act:article:113:::c",
+        "ai_act:annex:III::4:a"
+      ],
+      "mrr": 0.1,
+      "ndcg@10": 0.17723928678404774
+    },
+    {
+      "id": "q012",
+      "type": "version",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:article:5::1:ba",
+        "ai_act:article:5::1:bb",
+        "ai_act:article:5::1a:",
+        "ai_act:article:113:::a"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:article:5::1:ba",
+        "ai_act:article:5::1:bb",
+        "ai_act:article:5::1a:",
+        "ai_act:article:113:::a"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "ai_act:article:5::1:ba",
+        "ai_act:article:5::1:bb",
+        "ai_act:article:5::1a:",
+        "ai_act:article:113:::a"
+      ],
+      "mrr": 0.25,
+      "ndcg@10": 0.16812753627111746
+    },
+    {
+      "id": "q013",
+      "type": "version",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "data_act:article:29::1:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "data_act:article:29::1:"
+      ],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 0.14285714285714285,
+      "ndcg@10": 0.3333333333333333
+    },
+    {
+      "id": "q014",
+      "type": "version",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "data_act:article:50:::"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "data_act:article:50:::"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "data_act:article:50:::"
+      ],
+      "mrr": 0.0,
+      "ndcg@10": 0.0
+    },
+    {
+      "id": "q015",
+      "type": "version",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q016",
+      "type": "cross_act",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "nis2:article:4::1:",
+        "dora:article:1::2:",
+        "dora:article:19::1:"
+      ],
+      "recall@1500": 0.33333333333333337,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "nis2:article:4::1:",
+        "dora:article:1::2:"
+      ],
+      "recall@3000": 0.33333333333333337,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "nis2:article:4::1:",
+        "dora:article:1::2:"
+      ],
+      "mrr": 0.5,
+      "ndcg@10": 0.2960819109658652
+    },
+    {
+      "id": "q017",
+      "type": "cross_act",
+      "recall@750": 0.25,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:article:6::2:",
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:"
+      ],
+      "recall@1500": 0.25,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:article:6::2:",
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:"
+      ],
+      "recall@3000": 0.5,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:"
+      ],
+      "mrr": 1.0,
+      "ndcg@10": 0.5585075862632192
+    },
+    {
+      "id": "q018",
+      "type": "cross_act",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "gdpr:article:33::1:",
+        "nis2:article:23::4:a",
+        "nis2:article:23::4:b",
+        "nis2:article:23::4:d"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "gdpr:article:33::1:",
+        "nis2:article:23::4:a",
+        "nis2:article:23::4:b",
+        "nis2:article:23::4:d"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "gdpr:article:33::1:",
+        "nis2:article:23::4:a",
+        "nis2:article:23::4:b",
+        "nis2:article:23::4:d"
+      ],
+      "mrr": 0.07142857142857142,
+      "ndcg@10": 0.0
+    },
+    {
+      "id": "q019",
+      "type": "cross_act",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "data_act:article:1::5:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "data_act:article:1::5:"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "data_act:article:1::5:"
+      ],
+      "mrr": 0.037037037037037035,
+      "ndcg@10": 0.0
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """Convert the corpus PDFs to docling JSON.
 
-This is the only module that imports docling. Later stages read the saved
-JSON as plain data.
+This is the only module that runs docling's PDF conversion. clean.py reads
+the saved JSON with docling-core's document model.
 
 Run: uv run python -m regready.extract
 """

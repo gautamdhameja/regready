@@ -6,9 +6,9 @@ The project also compares three ways of answering: classic retrieval, an agent t
 
 ## Status
 
-Done: corpus, eval set, parsing, cross-references and chunking.
+Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer and a BM25 baseline.
 
-Next: retrieval and scoring.
+Next: dense embeddings and hybrid search.
 
 ## Requirements
 
@@ -32,6 +32,7 @@ Each stage reads the output of the stage before it and writes its own output to 
 | Parse into legal units | `uv run python -m regready.parse` | `data/units/` |
 | Resolve cross-references | `uv run python -m regready.refs` | `data/refs/` |
 | Build chunks | `uv run python -m regready.chunk` | `data/chunks/` |
+| Run and score the BM25 baseline | `uv run python -m regready.retrieve` | `eval/runs/` |
 
 Extraction takes a few minutes and downloads docling's layout models on the first run. The other stages take seconds.
 
