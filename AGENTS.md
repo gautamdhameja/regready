@@ -64,7 +64,8 @@ Every component change is judged against the eval set. Keep a change only if the
 ## Stack
 
 - Python.
-- Hosted APIs for embeddings, reranking and the LLM. Specific models are chosen by evaluation, not fixed in advance.
+- Local open-weights models for embeddings, reranking and the LLM, downloaded from Hugging Face in GGUF format and served with llama.cpp (`llama-server`). Specific models are chosen by evaluation, not fixed in advance.
+- Target hardware: Apple M4 Pro with 48 GB of memory. All models in use at the same time must fit in memory together.
 - Store the model name and version with every vector. Never mix vectors from different models in one index.
 
 ## Writing conventions
