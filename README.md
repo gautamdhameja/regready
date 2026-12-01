@@ -2,18 +2,20 @@
 
 regready finds and cites the provisions of five EU digital regulations that answer a question: the AI Act, GDPR, DORA, NIS2 and the Data Act. It does not give legal advice.
 
-The project also compares three ways of answering: classic retrieval, an agent that uses retrieval tools, and a hybrid of the two. See [AGENTS.md](AGENTS.md) for the approach.
+The project also compares three ways of answering: classic retrieval, an agent that uses retrieval tools, and a hybrid of the two. Each is compared with a frontier model that answers without retrieval. See [AGENTS.md](AGENTS.md) for the approach.
 
 ## Status
 
-Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer and a BM25 baseline.
+Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, BM25 and dense retrieval.
 
-Next: dense embeddings and hybrid search.
+Next: hybrid search that merges BM25 and dense results.
 
 ## Requirements
 
 - Python 3.13 or later
 - [uv](https://docs.astral.sh/uv/)
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) for the local models, such as `brew install llama.cpp`
+- The Hugging Face CLI, `hf`, to download models
 
 Install the dependencies:
 
@@ -32,9 +34,20 @@ Each stage reads the output of the stage before it and writes its own output to 
 | Parse into legal units | `uv run python -m regready.parse` | `data/units/` |
 | Resolve cross-references | `uv run python -m regready.refs` | `data/refs/` |
 | Build chunks | `uv run python -m regready.chunk` | `data/chunks/` |
-| Run and score the BM25 baseline | `uv run python -m regready.retrieve` | `eval/runs/` |
+| Embed chunks (needs the embedding server) | `uv run python -m regready.embed` | `data/vectors/` |
+| Run and score retrieval | `uv run python -m regready.retrieve bm25` or `dense` | `eval/runs/` |
 
 Extraction takes a few minutes and downloads docling's layout models on the first run. The other stages take seconds.
+
+### Embedding server
+
+Start llama-server with the embedding model before the embed and dense retrieval stages. The first run downloads the model (4.3 GB) from Hugging Face:
+
+```bash
+llama-server -m "$(hf download Qwen/Qwen3-Embedding-4B-GGUF Qwen3-Embedding-4B-Q8_0.gguf --quiet)" --embedding --pooling last -c 8192 -b 8192 -ub 8192 --port 8081
+```
+
+Embedding all chunks takes about 8 minutes on an M4 Pro.
 
 The parser checks its own output. It exits with an error if the structure of an act looks wrong.
 

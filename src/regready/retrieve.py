@@ -1,5 +1,10 @@
-"""Search chunks with BM25, turn ranked chunks into context pieces, and run
-the BM25 baseline.
+"""Search chunks, turn ranked chunks into context pieces, and score the runs.
+
+Retrievers:
+
+  bm25    keyword search
+  dense   cosine similarity of embeddings from a local model (see embed.py).
+          The embedding server must be running.
 
 BM25 comes from the bm25s library, with Lucene's formula and defaults
 (k1 = 1.2, b = 0.75). Text is lowercased and split into words and numbers.
@@ -18,11 +23,13 @@ also gets the lead-in it completes. Blocks already in an earlier piece are
 left out, and a piece with no new blocks is skipped. So two chunks from the
 same paragraph become one piece, and the word budget is not spent twice.
 
-Run: uv run python -m regready.retrieve
-It scores BM25 at every level and writes one run record per level to
-eval/runs/ (see score.py).
+Run: uv run python -m regready.retrieve bm25
+     uv run python -m regready.retrieve dense
+Each run scores every expansion level and writes one run record per level
+to eval/runs/ (see score.py).
 """
 
+import argparse
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -31,6 +38,7 @@ import bm25s
 
 from regready.chunk import label, lead_ins, parents
 from regready.corpus import ACTS, NAME_BY_KEY
+from regready.embed import VECTORS_DIR, DenseIndex, server_model
 from regready.parse import LOCATION
 from regready.score import load_questions, load_units, report, score, write_run
 
@@ -111,20 +119,31 @@ def expand(chunks: list[dict], level: str, units: Units) -> list[dict]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("retriever", choices=["bm25", "dense"])
+    retriever = parser.parse_args().retriever
+
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    index = bm25_index([c["text"] for c in chunks])
+    if retriever == "bm25":
+        index = bm25_index([c["text"] for c in chunks])
+        find = lambda query: search(index, query, DEPTH)  # noqa: E731
+        details = {"library": f"bm25s {bm25s.__version__}", "method": "lucene", "k1": K1, "b": B,
+                   "token_pattern": TOKEN_PATTERN, "stopwords": None, "stemmer": None}
+    else:
+        dense = DenseIndex(VECTORS_DIR / Path(server_model()["file"]).stem)
+        find = lambda query: dense.search(query, DEPTH)  # noqa: E731
+        details = {key: dense.meta[key] for key in ("model", "query_prompt", "dims", "created_at")}
+
     units = Units(load_units([act.key for act in ACTS]))
     questions = load_questions()
-    ranked = {q["id"]: [chunks[i] for i in search(index, q["question"], DEPTH)] for q in questions}
+    ranked = {q["id"]: [chunks[i] for i in find(q["question"])] for q in questions}
     for level in LEVELS:
         rankings = {qid: expand(found, level, units) for qid, found in ranked.items()}
         results = score(rankings, questions)
-        settings = {"chunking": "small chunks (chunk.py)", "expansion": level, "retrieval": "bm25",
-                    "bm25": {"library": f"bm25s {bm25s.__version__}", "method": "lucene", "k1": K1, "b": B,
-                             "token_pattern": TOKEN_PATTERN, "stopwords": None, "stemmer": None},
-                    "depth": DEPTH, "models": None}
-        path = write_run(f"bm25_{level}", settings, results)
-        print(f"\n== {level} ({path})\n{report(results)}")
+        settings = {"chunking": "small chunks (chunk.py)", "expansion": level, "retrieval": retriever,
+                    retriever: details, "depth": DEPTH}
+        path = write_run(f"{retriever}_{level}", settings, results)
+        print(f"\n== {retriever} {level} ({path})\n{report(results)}")
 
 
 if __name__ == "__main__":

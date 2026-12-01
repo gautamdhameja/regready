@@ -2,8 +2,14 @@
 
 ## What this project is
 
-A retrieval system over five EU digital regulations, with an evaluation comparing three ways of answering questions.
+A retrieval system over five EU digital regulations, with an evaluation comparing three ways of answering questions against a frontier model without retrieval.
 The system finds and cites the relevant provisions for a question. It does not give legal advice and must never present output as legal advice.
+
+## Goal
+
+Show that a local open-weights model with good retrieval over the current legal text answers questions on these regulations at least as well as a frontier model without retrieval, such as Claude or ChatGPT.
+
+The likely advantages are current text (such as the 2026 AI Act amendments), exact citations, exact conditions and exceptions, and abstention when the corpus has no answer. The eval set must test these, and must also keep questions a frontier model answers well, so the comparison is fair.
 
 ## Audience
 
@@ -46,10 +52,11 @@ The pipeline follows standard production RAG practice:
 6. **Reranking.** Tested with and without; candidate depth tuned on the eval set.
 7. **Generation.** Answers grounded only in retrieved provisions, with citations, and explicit abstention when the corpus does not answer the question.
 8. **MCP server.** Retrieval exposed as a small set of well-defined tools (search, fetch provision, resolve cross-reference).
-9. **Experiment.** The same eval set run through three modes:
+9. **Experiment.** The same eval set run through three modes and the frontier baseline:
    - Classic RAG: retrieve once, then answer.
    - Agentic: the model uses the MCP tools freely.
    - Hybrid: retrieval up front plus tools for follow-up.
+   - Frontier baseline: a hosted frontier model answers without retrieval. This mode is the comparison point, not part of the system.
 
 Every component change is judged against the eval set. Keep a change only if the numbers support it.
 
@@ -59,6 +66,7 @@ Every component change is judged against the eval set. Keep a change only if the
 - Break results down by question type, never only averages.
 - Any LLM judge is validated against the developer's own labels before it is trusted.
 - Report cost and latency per mode next to quality.
+- Report every mode against the frontier baseline, per question type.
 - Record failures and dropped approaches. They belong in the write-up.
 
 ## Stack
@@ -66,6 +74,7 @@ Every component change is judged against the eval set. Keep a change only if the
 - Python.
 - Local open-weights models for embeddings, reranking and the LLM, downloaded from Hugging Face in GGUF format and served with llama.cpp (`llama-server`). Specific models are chosen by evaluation, not fixed in advance.
 - Target hardware: Apple M4 Pro with 48 GB of memory. All models in use at the same time must fit in memory together.
+- The frontier baseline is the only mode that uses a hosted API.
 - Store the model name and version with every vector. Never mix vectors from different models in one index.
 
 ## Writing conventions

@@ -14,8 +14,7 @@
       "stopwords": null,
       "stemmer": null
     },
-    "depth": 100,
-    "models": null
+    "depth": 100
   },
   "summary": {
     "overall": {
