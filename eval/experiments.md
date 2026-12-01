@@ -169,7 +169,7 @@ With point markers in context, the model sometimes cites a point, as in [1(c)(i)
 
 ## 2026-12-01: Comparison with a frontier model
 
-14 eval questions, 3 per act where the eval set has them (DORA has 1), plus q022 and q024. The frontier side is Claude Opus 5.5 in a subagent, with web search allowed and no access to this repository. It searched for 2 questions (q011 and q024). The local side is the chat app.
+14 eval questions, 3 per act where the eval set has them (DORA has 1), plus q022 and q024. The frontier side is Claude Opus 5.5 in a subagent, with web search allowed and no access to this repository. It searched for 2 questions (q011 and q024). The local side is the chat app. The frontier answers are in `baselines/`.
 
 Each answer to the 12 answerable questions is scored 0 to 2 for the key fact, conditions and citations, for a maximum of 6 per question. The scorer is Claude, the same family as the frontier side, and is not validated against hand labels. Treat the scores as a guide, not a result.
 
