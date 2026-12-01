@@ -131,8 +131,10 @@ For ranked chunks, take chunks in rank order until the next chunk would exceed t
 |---|---|---|
 | Recall@budget | Share of the question's gold citations found | Main metric |
 | Full recall@budget | 1 if all gold citations are found, else 0 | Matters most for `cross_act` |
-| MRR | 1 divided by the rank of the first chunk that contains a gold block | Ranking quality |
-| nDCG@10 | Ranking quality; a chunk is relevant if it contains a gold block | Secondary. Not strictly comparable across chunking strategies. |
+| MRR | 1 divided by the rank of the first chunk that contains a gold block, over the whole ranked list. 0 if no chunk does. | Ranking quality |
+| nDCG@10 | Ranking quality. A chunk is relevant if it contains a block of a gold citation that no higher-ranked chunk contains. The ideal ranking finds one new gold citation at each rank. | Secondary. Not strictly comparable across chunking strategies. |
+
+The scorer is `src/regready/score.py`.
 
 ### Questions scored
 

@@ -177,3 +177,21 @@ def test_chunk_parents_exist():
         for level, parent in chunk["parents"].items():
             location = tuple(value or None for value in parent.split(":"))
             assert location in existing_units(), (chunk["id"], level, parent)
+
+
+@needs_chunks
+def test_oracle_ranking_scores_perfectly():
+    # The oracle cheats: for each gold citation, it returns the first chunk
+    # that holds one of its blocks. Anything below 1.0 is a scorer bug.
+    from regready.score import gold_blocks, load_questions, score
+
+    chunks = read_jsonl(CHUNKS)
+    units = [b for act in EXPECTED for b in load_units(act)]
+    questions = load_questions(ROOT / "eval" / "questions.toml")
+    rankings = {}
+    for q in questions:
+        targets = [gold_blocks(g, units) for g in q["gold"]]
+        rankings[q["id"]] = [next(c for c in chunks if (c["act"], c["blocks"][0]) in t) for t in targets]
+    for result in score(rankings, questions, units):
+        metrics = {k: v for k, v in result.items() if k not in ("id", "type") and not k.startswith("missed")}
+        assert set(metrics.values()) == {1.0}, result
