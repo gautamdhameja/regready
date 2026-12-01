@@ -2,8 +2,9 @@
 
 Classic RAG: retrieve once, then answer. For each question:
 
-  1. Retrieve chunks (hybrid search, top 20 reranked; see retrieve.py),
-     expand them to paragraphs and cut them to the word budget.
+  1. Retrieve chunks (hybrid search with rewritten queries and named
+     lookup, top candidates reranked; see retrieve.py), expand them to
+     paragraphs and cut them to the word budget.
   2. Number the paragraphs and give them to the LLM with the question.
   3. The LLM answers in JSON: whether it abstains, a short answer and a full
      answer. The full answer cites each statement with a source number in
@@ -34,11 +35,12 @@ from openai import OpenAI
 from regready.corpus import ACTS
 from regready.embed import server_model
 from regready.retrieve import CHUNKS, Units, build, expand
+from regready.rewrite import SERVER
 from regready.score import (load_questions, load_units, summarize_answers, score_answer, within_budget,
                             write_answers)
 
-SERVER = "http://127.0.0.1:8083"
-RETRIEVER, RERANK, LEVEL, BUDGET = "hybrid", 20, "paragraph", 1500
+RETRIEVER, RERANK, REWRITE, LOOKUP = "hybrid", 20, True, True
+LEVEL, BUDGET = "paragraph", 1500
 
 SYSTEM = """You answer questions about EU digital regulations: the AI Act, GDPR, DORA, NIS2 and the Data Act.
 
@@ -46,10 +48,15 @@ Use only the numbered provisions the user gives you. Do not use any other knowle
 
 Rules:
 - Cite every statement in the full answer with the number of the provision it comes from, in square brackets, such as [2]. Cite only provisions that support the statement.
+- Use a provision only if it applies to the situation in the question. Some provisions you are given will not apply. Leave them out.
+- When you name an article, paragraph or point, copy its number or letter exactly as the provision shows it, such as Article 5(1), point (f).
 - Keep every condition and exception that matters, such as "where feasible", "unless" or "at the latest".
+- When a provision lists items, such as required measures, give the whole list.
+- When more than one act could apply, say which one applies and cite the provision that decides it.
+- NIS2 is a directive. When you state a NIS2 obligation, say that it applies through national law.
 - If the provisions answer only part of the question, answer that part and say what is missing.
 - Set abstain to true only if the provisions answer none of the question. Then say in both answers what is missing, and do not guess.
-- The short answer is one plain-language sentence for an engineer or product manager. Start with the key fact, such as yes or no, a deadline or a date.
+- The short answer is one plain-language sentence for an engineer or product manager. Start with the key fact, such as yes or no, a deadline or a date, then the main condition it depends on.
 - Do not give legal advice. State what the provisions say."""
 
 SCHEMA = {
@@ -68,7 +75,8 @@ SAMPLING = {
     True: {"temperature": 1.0, "top_p": 0.95, "presence_penalty": 1.5, "top_k": 20},
 }
 
-MARKER = re.compile(r"\[(\d+)\]")
+# [2], or [2(c)(i)] when the model also names a point.
+MARKER = re.compile(r"\[(\d+)(?:\([a-z0-9]+\))*\]")
 
 
 def prompt(question: str, pieces: list[dict]) -> str:
@@ -116,7 +124,7 @@ def main() -> None:
     args = parser.parse_args()
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    find, details, name = build(RETRIEVER, RERANK, chunks)
+    find, details, name = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP)
     units_list = load_units([act.key for act in ACTS])
     units = Units(units_list)
     client = OpenAI(base_url=f"{SERVER}/v1", api_key="local")

@@ -1,0 +1,475 @@
+{
+  "date": "2026-12-01",
+  "name": "hybrid+rerank20+rewrite+lookup_article",
+  "settings": {
+    "chunking": "small chunks (chunk.py)",
+    "expansion": "article",
+    "retrieval": "hybrid",
+    "bm25": {
+      "library": "bm25s 0.3.16",
+      "method": "lucene",
+      "k1": 1.2,
+      "b": 0.75,
+      "token_pattern": "(?u)\\b\\w+\\b",
+      "stopwords": null,
+      "stemmer": null
+    },
+    "dense": {
+      "model": {
+        "repo": "Qwen/Qwen3-Embedding-4B-GGUF",
+        "revision": "f4602530db1d980e16da9d7d3a70294cf5c190be",
+        "file": "Qwen3-Embedding-4B-Q8_0.gguf",
+        "quantization": "Q8_0",
+        "llama_cpp": "b12774-171527522"
+      },
+      "query_prompt": "Instruct: Given a question about EU digital regulation, retrieve the legal provisions that answer it\nQuery:{query}",
+      "dims": 2560,
+      "created_at": "2026-12-01T18:07:19+00:00"
+    },
+    "fusion": {
+      "method": "rrf",
+      "k": 60,
+      "when": "question names a legal identifier (refs.REFERENCE)"
+    },
+    "rerank": {
+      "model": {
+        "repo": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF",
+        "revision": "a02f48bb4f057028298c21fa033da2b30d7742d5",
+        "file": "qwen3-reranker-0.6b-q8_0.gguf",
+        "quantization": "Q8_0",
+        "llama_cpp": "b12774-171527522"
+      },
+      "candidates": 20
+    },
+    "rewrite": {
+      "model": {
+        "repo": "ggml-org/Qwen3.6-35B-A3B-GGUF",
+        "revision": "52f9f9b8052fb9c8b69bba4a95eda0f319ac3d2a",
+        "file": "Qwen3.6-35B-A3B-Q4_K_M.gguf",
+        "quantization": "Q4_K - Medium",
+        "llama_cpp": "b12774-171527522"
+      },
+      "prompt": "Rewrite the user's question about EU digital regulation (AI Act, GDPR, DORA, NIS2, Data Act) as search queries for the text of those acts.\n\nWrite 1 to 3 short queries. Cover each distinct part of the question with its own query. Use the words the legislation would use, not the user's words. Name the act if the question names it or it is clear which act applies. Keep any article, annex or recital number the user gives, but never add one the user did not give. Write plain text, without quotes or search operators.",
+      "max_queries": 3,
+      "depth": 10,
+      "temperature": 0
+    },
+    "lookup": "chunks of articles, annexes and recitals the question names come first",
+    "depth": 100
+  },
+  "summary": {
+    "overall": {
+      "questions": 19,
+      "recall@750": 0.596,
+      "full_recall@750": 0.526,
+      "recall@1500": 0.596,
+      "full_recall@1500": 0.526,
+      "recall@3000": 0.855,
+      "full_recall@3000": 0.789,
+      "mrr": 0.829,
+      "ndcg@10": 0.745
+    },
+    "lookup": {
+      "questions": 4,
+      "recall@750": 0.5,
+      "full_recall@750": 0.5,
+      "recall@1500": 0.5,
+      "full_recall@1500": 0.5,
+      "recall@3000": 0.75,
+      "full_recall@3000": 0.75,
+      "mrr": 0.688,
+      "ndcg@10": 0.765
+    },
+    "definition": {
+      "questions": 3,
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "mrr": 1.0,
+      "ndcg@10": 0.871
+    },
+    "identifier": {
+      "questions": 3,
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "mrr": 1.0,
+      "ndcg@10": 0.871
+    },
+    "version": {
+      "questions": 5,
+      "recall@750": 0.5,
+      "full_recall@750": 0.4,
+      "recall@1500": 0.5,
+      "full_recall@1500": 0.4,
+      "recall@3000": 0.65,
+      "full_recall@3000": 0.4,
+      "mrr": 0.7,
+      "ndcg@10": 0.609
+    },
+    "cross_act": {
+      "questions": 4,
+      "recall@750": 0.208,
+      "full_recall@750": 0.0,
+      "recall@1500": 0.208,
+      "full_recall@1500": 0.0,
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "mrr": 0.875,
+      "ndcg@10": 0.707
+    }
+  },
+  "questions": [
+    {
+      "id": "q001",
+      "type": "lookup",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q002",
+      "type": "lookup",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q003",
+      "type": "lookup",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "data_act:article:4::1:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "data_act:article:4::1:"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "data_act:article:4::1:"
+      ],
+      "mrr": 0.25,
+      "ndcg@10": 0.43067655807339306
+    },
+    {
+      "id": "q004",
+      "type": "lookup",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:article:5::1:f"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:article:5::1:f"
+      ],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 0.5,
+      "ndcg@10": 0.6309297535714575
+    },
+    {
+      "id": "q005",
+      "type": "definition",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 0.6131471927654584
+    },
+    {
+      "id": "q006",
+      "type": "definition",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q007",
+      "type": "definition",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q008",
+      "type": "identifier",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q009",
+      "type": "identifier",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 0.6131471927654584
+    },
+    {
+      "id": "q010",
+      "type": "identifier",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q011",
+      "type": "version",
+      "recall@750": 0.5,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:annex:III::4:a"
+      ],
+      "recall@1500": 0.5,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:annex:III::4:a"
+      ],
+      "recall@3000": 0.5,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "ai_act:annex:III::4:a"
+      ],
+      "mrr": 1.0,
+      "ndcg@10": 0.7977228895450266
+    },
+    {
+      "id": "q012",
+      "type": "version",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:article:5::1:ba",
+        "ai_act:article:5::1:bb",
+        "ai_act:article:5::1a:",
+        "ai_act:article:113:::a"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:article:5::1:ba",
+        "ai_act:article:5::1:bb",
+        "ai_act:article:5::1a:",
+        "ai_act:article:113:::a"
+      ],
+      "recall@3000": 0.75,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "ai_act:article:113:::a"
+      ],
+      "mrr": 0.5,
+      "ndcg@10": 0.24630238874073
+    },
+    {
+      "id": "q013",
+      "type": "version",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q014",
+      "type": "version",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "data_act:article:50:::"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "data_act:article:50:::"
+      ],
+      "recall@3000": 0.0,
+      "full_recall@3000": 0.0,
+      "missed@3000": [
+        "data_act:article:50:::"
+      ],
+      "mrr": 0.0,
+      "ndcg@10": 0.0
+    },
+    {
+      "id": "q015",
+      "type": "version",
+      "recall@750": 1.0,
+      "full_recall@750": 1.0,
+      "missed@750": [],
+      "recall@1500": 1.0,
+      "full_recall@1500": 1.0,
+      "missed@1500": [],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    },
+    {
+      "id": "q016",
+      "type": "cross_act",
+      "recall@750": 0.33333333333333337,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "nis2:article:4::1:",
+        "dora:article:1::2:"
+      ],
+      "recall@1500": 0.33333333333333337,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "nis2:article:4::1:",
+        "dora:article:1::2:"
+      ],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 0.8854598815714874
+    },
+    {
+      "id": "q017",
+      "type": "cross_act",
+      "recall@750": 0.25,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "ai_act:article:6::2:",
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:"
+      ],
+      "recall@1500": 0.25,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "ai_act:article:6::2:",
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:"
+      ],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 0.7246262544989281
+    },
+    {
+      "id": "q018",
+      "type": "cross_act",
+      "recall@750": 0.25,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "nis2:article:23::4:a",
+        "nis2:article:23::4:b",
+        "nis2:article:23::4:d"
+      ],
+      "recall@1500": 0.25,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "nis2:article:23::4:a",
+        "nis2:article:23::4:b",
+        "nis2:article:23::4:d"
+      ],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 1.0,
+      "ndcg@10": 0.5855700749881525
+    },
+    {
+      "id": "q019",
+      "type": "cross_act",
+      "recall@750": 0.0,
+      "full_recall@750": 0.0,
+      "missed@750": [
+        "data_act:article:1::5:"
+      ],
+      "recall@1500": 0.0,
+      "full_recall@1500": 0.0,
+      "missed@1500": [
+        "data_act:article:1::5:"
+      ],
+      "recall@3000": 1.0,
+      "full_recall@3000": 1.0,
+      "missed@3000": [],
+      "mrr": 0.5,
+      "ndcg@10": 0.6309297535714575
+    }
+  ]
+}

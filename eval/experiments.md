@@ -124,3 +124,75 @@ Thinking used about 3,200 output tokens per answer against 300, and took 7 times
 
 - The consolidation markers removed in cleanup show which text each amendment added. Keeping them as metadata could answer "what changed" questions such as q012.
 - q011 needs AI Act Annex III, point 4(a), which retrieval misses. Following cross-references, as in the agentic mode, may find it.
+
+## 2026-12-01: Query rewriting and named lookup
+
+Two retrieval misses from the frontier comparison: q009 lost NIS2 Article 21(2), and q011 lost AI Act Annex III, point 4(a). Both gold chunks ranked 55th to 80th in the first stage, so reranking the top 20 could not reach them. Reranking the top 100 found q009 but not q011.
+
+- Named lookup: when the question names an article, annex or recital and exactly one act, that unit's chunks come first, in document order.
+- Query rewriting: the local LLM writes up to 3 short queries in legal terms (`rewrite.py`). Each adds its top 10 chunks to the reranker's candidates, and the reranker orders them against the original question.
+
+Paragraph level, 1,500-word budget for the missed list:
+
+| Run | Recall@750 | Recall@1500 | Recall@3000 | MRR | nDCG@10 | Missed at 1,500 |
+|---|---|---|---|---|---|---|
+| Rerank top 20 | 0.66 | 0.81 | 0.82 | 0.70 | 0.65 | q009, q011, q012, q014, q016, q017 |
+| + lookup | 0.69 | 0.83 | 0.85 | 0.76 | 0.70 | q011, q012, q014, q016, q017 |
+| + rewrite | 0.69 | 0.83 | 0.88 | 0.70 | 0.66 | q009, q011, q012, q014, q016, q017 |
+| + both (kept) | 0.71 | 0.86 | 0.90 | 0.76 | 0.71 | q011, q012, q014, q016, q017 |
+
+Rewriting adds about 1.3 s per question. q011 is still missed: a rewritten query ranks Annex III, point 4(a) first, but the reranker scores it against the original question, which asks "when", and puts it 25th.
+
+Dropped variants, all on the same eval set:
+
+- RRF of the original and rewritten rankings, equal weights: recall@1500 0.81. The model added article numbers from memory, often wrong ("Data Act Article 12" for switching charges), and q019 was lost. Rewrites that name an identifier the question does not name are now dropped in code, because the prompt alone did not stop them.
+- Reranking each candidate against the query that found it, keeping the best score: recall@1500 0.73. q011 was found, but off-topic rewrites, such as "GDPR right of access" for a Data Act question, pulled in their own results.
+- Reranking against the question and its rewrites joined: recall@1500 0.83, MRR 0.84. It finds q011 but loses q003. The difference is one question, so the simpler version is kept.
+
+## 2026-12-01: Point markers in context
+
+Parsing removes paragraph and point markers from block text. A paragraph-level piece of AI Act Article 5(1) listed its points without "(a)", "(b)" and so on, so the model counted list items and named point (h) instead of (f). Pieces now put back the markers below their own level. Retrieval scores did not change.
+
+## 2026-12-01: Answer generation, prompt 3
+
+Prompt 3 adds rules for failures seen in the frontier comparison: use only provisions that apply, copy provision numbers exactly, give whole lists, say which act applies and why, say that NIS2 applies through national law, and put the main condition in the short answer. All runs use the kept retrieval unless noted.
+
+| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per question |
+|---|---|---|---|---|---|
+| Prompt 2, old retrieval | 0.81 | 0.37 | 0 | 5 | 9 |
+| Prompt 2 | 0.86 | 0.34 | 1 | 4 | 9 |
+| Prompt 3 with markers (kept) | 0.83 | 0.45 | 0 | 4 | 9 |
+
+Citation precision rose because answers leave out provisions that do not apply. The recall drop is q012 alone, on the same context, which is within sampling noise. q022, how regulators have fined companies, is now answered with how fines are calculated, without saying that the corpus has no enforcement cases.
+
+With point markers in context, the model sometimes cites a point, as in [1(c)(i)]. Citation parsing accepts this form.
+
+## 2026-12-01: Comparison with a frontier model
+
+14 eval questions, 3 per act where the eval set has them (DORA has 1), plus q022 and q024. The frontier side is Claude Opus 5.5 in a subagent, with web search allowed and no access to this repository. It searched for 2 questions (q011 and q024). The local side is the chat app.
+
+Each answer to the 12 answerable questions is scored 0 to 2 for the key fact, conditions and citations, for a maximum of 6 per question. The scorer is Claude, the same family as the frontier side, and is not validated against hand labels. Treat the scores as a guide, not a result.
+
+| Question | Local before | Local after | Frontier |
+|---|---|---|---|
+| q004 emotion recognition at work | 5 | 6 | 6 |
+| q008 Annex III | 5 | 6 | 6 |
+| q011 CV screening start date | 3 | 5 | 6 |
+| q002 breach reporting | 6 | 6 | 6 |
+| q005 pseudonymised IDs | 4 | 6 | 6 |
+| q010 GDPR Article 22 | 6 | 6 | 6 |
+| q003 thermostat data | 5 | 5 | 6 |
+| q007 related service | 6 | 6 | 6 |
+| q013 switching charges | 6 | 6 | 5 |
+| q009 NIS2 Article 21 | 2 | 6 | 6 |
+| q016 bank: NIS2 or DORA | 4 | 4 | 6 |
+| q018 deadlines | 4 | 5 | 6 |
+| Total (of 72) | 56 (78%) | 67 (93%) | 71 (99%) |
+
+Remaining gaps:
+
+- q011: the answer gets the date right, but it says recruitment systems are in Annex III without that annex in context. The claim is true, but it is not grounded.
+- q003: the short answer states the wrong condition. The full answer is correct.
+- q016: NIS2 Article 4(1) and DORA Article 1(2), which decide the question, are not retrieved.
+- q018: the answer does not say that NIS2 applies only to entities in its scope.
+- Unanswerable: the frontier side answered q022 with real fines and q024 with the state of negotiations, both accurate and flagged as outside the law text. The local side abstains on q024 and explains how fines are calculated for q022.

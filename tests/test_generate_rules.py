@@ -43,3 +43,8 @@ def test_no_citations_scores_zero():
 
 def test_unanswerable_scores_only_abstention():
     assert score_answer({"gold": []}, True, [], UNITS) == {"abstained": 1.0}
+
+
+def test_markers_that_name_a_point_count_as_citations():
+    sources, _ = cited("From 2 December 2027 [2(c)(i)], see also [1].", PIECES)
+    assert [p["cite"] for p in sources] == ["gdpr:article:34::1:", "gdpr:article:33::1:"]

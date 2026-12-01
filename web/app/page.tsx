@@ -7,18 +7,21 @@ type Source = { n: number; label: string; text: string; url: string; cited: bool
 type Reply = { abstain: boolean; short_answer: string; answer: string; sources: Source[]; seconds: number };
 type Message = { id: number; question: string; reply?: Reply; error?: string };
 
-const MARKER = /\[(\d+)\]/;
+// [2], or [2(c)(i)] when the model also names a point. Same as MARKER in
+// src/regready/generate.py.
+const MARKER = /(\[\d+(?:\([a-z0-9]+\))*\])/;
 
-// Turns each [n] in the answer into a link to source n below the answer.
-// split() with a capture group returns text and numbers in turn.
+// Turns each marker in the answer into a link to its source below the
+// answer. split() with a capture group returns text and markers in turn.
 function linkMarkers(answer: string, sources: Source[], id: number): ReactNode[] {
   return answer.split(MARKER).map((part, i) => {
     if (i % 2 === 0) return part;
-    const source = sources.find((s) => s.n === Number(part));
-    if (!source) return `[${part}]`;
+    const n = parseInt(part.slice(1));
+    const source = sources.find((s) => s.n === n);
+    if (!source) return part;
     return (
-      <a key={i} className="marker" href={`#m${id}-s${part}`} title={source.label}>
-        [{part}]
+      <a key={i} className="marker" href={`#m${id}-s${n}`} title={source.label}>
+        {part}
       </a>
     );
   });

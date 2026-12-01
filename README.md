@@ -36,7 +36,7 @@ Each stage reads the output of the stage before it and writes its own output to 
 | Resolve cross-references | `uv run python -m regready.refs` | `data/refs/` |
 | Build chunks | `uv run python -m regready.chunk` | `data/chunks/` |
 | Embed chunks (needs the embedding server) | `uv run python -m regready.embed` | `data/vectors/` |
-| Run and score retrieval | `uv run python -m regready.retrieve hybrid --rerank 20` (also `bm25` or `dense`, with or without `--rerank`) | `eval/runs/` |
+| Run and score retrieval | `uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup` (also `bm25` or `dense`, with or without `--rerank`, `--rewrite` and `--lookup`; `--rewrite` needs the LLM server) | `eval/runs/` |
 | Answer the eval questions (needs all three servers) | `uv run python -m regready.generate` (add `--thinking` to let the model reason first) | `eval/runs/` |
 
 Extraction takes a few minutes and downloads docling's layout models on the first run. The other stages take seconds.

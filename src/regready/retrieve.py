@@ -31,16 +31,28 @@ same paragraph become one piece, and the word budget is not spent twice.
 Reranking (--rerank N) reorders the top N chunks with a cross-encoder (see
 rerank.py). The reranker server must be running.
 
+Query rewriting (--rewrite, with --rerank) asks the local LLM for up to 3
+search queries in legal terms (see rewrite.py). Each query adds its top
+REWRITE_DEPTH chunks to the candidates, and the reranker orders them all
+against the original question. The LLM server must be running.
+
+Named lookup (--lookup) puts the chunks of any article, annex or recital
+the question names first, in document order. It works only when the
+question names exactly one act, such as "Article 21 of NIS2" or "GDPR
+Article 22". Retrieved chunks follow.
+
 Run: uv run python -m regready.retrieve bm25
      uv run python -m regready.retrieve dense
      uv run python -m regready.retrieve hybrid
      uv run python -m regready.retrieve hybrid --rerank 50
+     uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup
 Each run scores every expansion level and writes one run record per level
 to eval/runs/ (see score.py).
 """
 
 import argparse
 import json
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from pathlib import Path
@@ -48,17 +60,21 @@ from pathlib import Path
 import bm25s
 
 from regready.chunk import label, lead_ins, parents
-from regready.corpus import ACTS, NAME_BY_KEY
+from regready.corpus import ACTS, KEY_BY_NUMBER, NAME_BY_KEY
 from regready.embed import VECTORS_DIR, DenseIndex, server_model
 from regready.parse import LOCATION
-from regready.refs import REFERENCE
+from regready.refs import ACT_MENTION, REFERENCE, read_chain, split_ident
 from regready.rerank import Reranker
+from regready.rewrite import MAX_QUERIES, PROMPT, Rewriter
 from regready.score import load_questions, load_units, report, score, write_run
 
 CHUNKS = Path("data/chunks/blocks.jsonl")
 LEVELS = ("chunk", "point", "paragraph", "article")
 DEPTH = 100  # chunks retrieved per question
 RRF_K = 60  # Cormack, Clarke and Buettcher, SIGIR 2009
+REWRITE_DEPTH = 10  # candidates each rewritten query adds
+ACT_NAME = re.compile(r"\b(" + "|".join(re.escape(name) for name in NAME_BY_KEY.values()) + r")\b")
+KEY_BY_NAME = {name: key for key, name in NAME_BY_KEY.items()}
 K1, B = 1.2, 0.75
 # bm25s's default pattern drops one-character tokens, such as the "1" in
 # "Article 6(1)" or the "a" in "point (a)".
@@ -104,6 +120,24 @@ def rrf(rankings: list[list[int]], depth: int, k: int = RRF_K) -> list[int]:
     return [doc for doc, _ in scores.most_common(depth)]
 
 
+def marked(blocks: list[dict], location: dict) -> list[str]:
+    """Block texts, with the paragraph and point markers below the piece's
+    own level put back, such as "2." or "(f)". Parsing removes markers from
+    the text, and without them a model must count list items to name a
+    point."""
+    lines, seen = [], set()
+    for b in blocks:
+        marks = []
+        if b["paragraph"] and not location["paragraph"] and b["paragraph"] not in seen:
+            marks.append(f"{b['paragraph']}.")
+            seen.add(b["paragraph"])
+        if b["point"] and not location["point"] and (b["paragraph"], b["point"]) not in seen:
+            marks.append(f"({b['point']})")
+            seen.add((b["paragraph"], b["point"]))
+        lines.append(" ".join([*marks, b["text"]]))
+    return lines
+
+
 class Units:
     """Blocks of every unit at every level, and the lead-in of each point."""
 
@@ -129,7 +163,7 @@ class Units:
         location = dict(zip(LOCATION, (value or None for value in cite.split(":"))))
         header = ", ".join(p for p in (NAME_BY_KEY[first["act"]], label(location), first["title"]) if p)
         lead = self.leads.get((first["act"], first["seq"]), [])[:1] if level == "point" and location["point"] else []
-        text = "\n".join([header, *lead, *(b["text"] for b in blocks)])
+        text = "\n".join([header, *lead, *marked(blocks, location)])
         return {"act": first["act"], "cite": cite, "blocks": [b["seq"] for b in blocks],
                 "text": text, "words": len(text.split())}
 
@@ -147,14 +181,33 @@ def expand(chunks: list[dict], level: str, units: Units) -> list[dict]:
     return pieces
 
 
-def build(retriever: str, rerank: int, chunks: list[dict]) -> tuple[Callable[[str], list[int]], dict, str]:
+def named_units(question: str) -> list[str]:
+    """Unit cites, such as "nis2:article:21:::", of the articles, annexes
+    and recitals the question names, if it names exactly one act."""
+    acts = {KEY_BY_NAME[name] for name in ACT_NAME.findall(question)}
+    acts |= {KEY_BY_NUMBER[m.group("number")] for m in ACT_MENTION.finditer(question)
+             if m.group("number") in KEY_BY_NUMBER}
+    if len(acts) != 1:
+        return []
+    act = acts.pop()
+    cites = [f"{act}:{kind}:{split_ident(item[1])[0]}:::"
+             for m in REFERENCE.finditer(question) for group in read_chain(m.group("chain"))
+             for kind in ("article", "annex", "recital") for item in group[kind] if item[0] == "one"]
+    return list(dict.fromkeys(cites))
+
+
+def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False,
+          lookup: bool = False) -> tuple[Callable[[str], list[int]], dict, str]:
     """A search function for the retriever, the settings that describe it,
     and a short name for run records, such as "hybrid+rerank20".
 
     The search function takes a question and returns chunk indexes, best
     first. With rerank > 0, the top rerank chunks are reordered by the
-    reranker.
+    reranker. rewrite adds candidates from rewritten queries before
+    reranking. lookup puts the chunks of named units first.
     """
+    if rewrite and not rerank:
+        raise ValueError("rewrite needs rerank: the reranker orders the added candidates")
     details = {}
     if retriever in ("bm25", "hybrid"):
         index = bm25_index([c["text"] for c in chunks])
@@ -183,8 +236,32 @@ def build(retriever: str, rerank: int, chunks: list[dict]) -> tuple[Callable[[st
         first_stage = find
         texts = [c["text"] for c in chunks]
 
+        rewriter = Rewriter() if rewrite else None
+        if rewriter:
+            details["rewrite"] = {"model": rewriter.model, "prompt": PROMPT, "max_queries": MAX_QUERIES,
+                                  "depth": REWRITE_DEPTH, "temperature": 0}
+            name += "+rewrite"
+
         def find(query: str) -> list[int]:
-            return reranker.rerank(query, first_stage(query), texts, rerank)
+            candidates = first_stage(query)
+            pool = candidates[:rerank]
+            for q in rewriter(query) if rewriter else []:
+                pool += first_stage(q)[:REWRITE_DEPTH]
+            pool = list(dict.fromkeys(pool))
+            rest = [i for i in candidates if i not in set(pool)]
+            return reranker.rerank(query, pool + rest, texts, len(pool))
+
+    if lookup:
+        by_unit = defaultdict(list)
+        for i, chunk in enumerate(chunks):
+            by_unit[chunk["parents"]["article"]].append(i)
+        details["lookup"] = "chunks of articles, annexes and recitals the question names come first"
+        name += "+lookup"
+        retrieved = find
+
+        def find(query: str) -> list[int]:
+            first = [i for cite in named_units(query) for i in by_unit[cite]]
+            return first + [i for i in retrieved(query) if i not in set(first)]
 
     return find, details, name
 
@@ -194,11 +271,13 @@ def main() -> None:
     parser.add_argument("retriever", choices=["bm25", "dense", "hybrid"])
     parser.add_argument("--rerank", type=int, default=0, metavar="N",
                         help="rerank the top N chunks with the reranker server")
+    parser.add_argument("--rewrite", action="store_true", help="add candidates from queries the LLM rewrites")
+    parser.add_argument("--lookup", action="store_true", help="put the units the question names first")
     args = parser.parse_args()
     retriever = args.retriever
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    find, details, name = build(retriever, args.rerank, chunks)
+    find, details, name = build(retriever, args.rerank, chunks, args.rewrite, args.lookup)
 
     units = Units(load_units([act.key for act in ACTS]))
     questions = load_questions()

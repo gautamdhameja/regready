@@ -68,3 +68,14 @@ def test_rrf_rewards_documents_ranked_high_in_both_lists():
 
 def test_rrf_cuts_to_depth():
     assert len(rrf([[1, 2, 3], [4, 5, 6]], depth=2)) == 2
+
+
+def test_markers_below_the_piece_level_are_put_back_once():
+    from regready.retrieve import marked
+    blocks = [{"paragraph": "1", "point": None, "text": "Lead-in:"},
+              {"paragraph": "1", "point": "a", "text": "first;"},
+              {"paragraph": "1", "point": "a", "text": "more of the first;"},
+              {"paragraph": "2", "point": None, "text": "Second paragraph."}]
+    article = {"paragraph": None, "point": None}
+    assert marked(blocks, article) == ["1. Lead-in:", "(a) first;", "more of the first;", "2. Second paragraph."]
+    assert marked(blocks[:3], {"paragraph": "1", "point": None}) == ["Lead-in:", "(a) first;", "more of the first;"]
