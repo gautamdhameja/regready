@@ -2,7 +2,7 @@
 
 from regready.chunk import build
 from regready.parse import make_cite
-from regready.retrieve import Units, bm25_index, expand, search, tokenize
+from regready.retrieve import Units, bm25_index, expand, rrf, search, tokenize
 
 
 def test_tokenize_splits_identifiers():
@@ -58,3 +58,13 @@ def test_article_level_takes_the_whole_article():
     [piece] = expand([CHUNKS[4], CHUNKS[2]], "article", UNITS)
     assert piece["blocks"] == [1, 2, 3, 4]
     assert piece["words"] == len(piece["text"].split())
+
+
+def test_rrf_rewards_documents_ranked_high_in_both_lists():
+    # Document 2 is second in both lists; 1 and 3 are first in one list and
+    # missing from the other. 2/(60+2) beats 1/(60+1).
+    assert rrf([[1, 2], [3, 2]], depth=3)[0] == 2
+
+
+def test_rrf_cuts_to_depth():
+    assert len(rrf([[1, 2, 3], [4, 5, 6]], depth=2)) == 2

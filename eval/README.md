@@ -147,6 +147,6 @@ Each run reports:
 - Every metric per question type and overall, never only the overall average.
 - The questions that missed, with the gold citations that were not found.
 
-Each run writes a record to `eval/runs/`, which is committed. The record holds the date, the chunking strategy, the retrieval mode, the names and versions of any models, and the results. Failed and dropped approaches are recorded too.
+Each run writes a record to `eval/runs/`, which is committed. The record holds the date, the chunking strategy, the retrieval mode, the names and versions of any models, and the results. Failed and dropped approaches are recorded too. `experiments.md` summarises every experiment and why it was kept or dropped.
 
 With the current eval set, one question is worth about 5 percentage points of overall recall, and more within its type. Treat small differences between runs as signs, not proof.

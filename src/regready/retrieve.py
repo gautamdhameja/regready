@@ -5,6 +5,11 @@ Retrievers:
   bm25    keyword search
   dense   cosine similarity of embeddings from a local model (see embed.py).
           The embedding server must be running.
+  hybrid  dense, merged with bm25 by reciprocal rank fusion (see rrf) when
+          the question names a legal identifier, such as "Article 21" or
+          "Annex III". Without one, dense alone. BM25 helps only on exact
+          identifiers; on plain-language questions it buries good dense
+          results (see eval/experiments.md).
 
 BM25 comes from the bm25s library, with Lucene's formula and defaults
 (k1 = 1.2, b = 0.75). Text is lowercased and split into words and numbers.
@@ -25,13 +30,14 @@ same paragraph become one piece, and the word budget is not spent twice.
 
 Run: uv run python -m regready.retrieve bm25
      uv run python -m regready.retrieve dense
+     uv run python -m regready.retrieve hybrid
 Each run scores every expansion level and writes one run record per level
 to eval/runs/ (see score.py).
 """
 
 import argparse
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import bm25s
@@ -40,11 +46,13 @@ from regready.chunk import label, lead_ins, parents
 from regready.corpus import ACTS, NAME_BY_KEY
 from regready.embed import VECTORS_DIR, DenseIndex, server_model
 from regready.parse import LOCATION
+from regready.refs import REFERENCE
 from regready.score import load_questions, load_units, report, score, write_run
 
 CHUNKS = Path("data/chunks/blocks.jsonl")
 LEVELS = ("chunk", "point", "paragraph", "article")
 DEPTH = 100  # chunks retrieved per question
+RRF_K = 60  # Cormack, Clarke and Buettcher, SIGIR 2009
 K1, B = 1.2, 0.75
 # bm25s's default pattern drops one-character tokens, such as the "1" in
 # "Article 6(1)" or the "a" in "point (a)".
@@ -73,6 +81,21 @@ def search(index: bm25s.BM25, query: str, depth: int) -> list[int]:
     terms = list(dict.fromkeys(tokenize([query])[0]))
     ids, scores = index.retrieve([terms], k=min(depth, index.scores["num_docs"]), show_progress=False)
     return [int(i) for i, score in zip(ids[0], scores[0]) if score > 0]
+
+
+def rrf(rankings: list[list[int]], depth: int, k: int = RRF_K) -> list[int]:
+    """Merge rankings with reciprocal rank fusion.
+
+    Each document scores 1 / (k + rank) in every ranking it appears in,
+    summed. Only ranks count, so BM25 scores and cosine similarities, which
+    are on different scales, never need to be compared. A larger k flattens
+    the difference between top and lower ranks.
+    """
+    scores: Counter[int] = Counter()
+    for ranking in rankings:
+        for rank, doc in enumerate(ranking, start=1):
+            scores[doc] += 1 / (k + rank)
+    return [doc for doc, _ in scores.most_common(depth)]
 
 
 class Units:
@@ -120,19 +143,29 @@ def expand(chunks: list[dict], level: str, units: Units) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("retriever", choices=["bm25", "dense"])
+    parser.add_argument("retriever", choices=["bm25", "dense", "hybrid"])
     retriever = parser.parse_args().retriever
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    if retriever == "bm25":
+    details = {}
+    if retriever in ("bm25", "hybrid"):
         index = bm25_index([c["text"] for c in chunks])
-        find = lambda query: search(index, query, DEPTH)  # noqa: E731
-        details = {"library": f"bm25s {bm25s.__version__}", "method": "lucene", "k1": K1, "b": B,
-                   "token_pattern": TOKEN_PATTERN, "stopwords": None, "stemmer": None}
-    else:
+        details["bm25"] = {"library": f"bm25s {bm25s.__version__}", "method": "lucene", "k1": K1, "b": B,
+                           "token_pattern": TOKEN_PATTERN, "stopwords": None, "stemmer": None}
+    if retriever in ("dense", "hybrid"):
         dense = DenseIndex(VECTORS_DIR / Path(server_model()["file"]).stem)
-        find = lambda query: dense.search(query, DEPTH)  # noqa: E731
-        details = {key: dense.meta[key] for key in ("model", "query_prompt", "dims", "created_at")}
+        details["dense"] = {key: dense.meta[key] for key in ("model", "query_prompt", "dims", "created_at")}
+    if retriever == "hybrid":
+        details["fusion"] = {"method": "rrf", "k": RRF_K, "when": "question names a legal identifier (refs.REFERENCE)"}
+
+    def find(query: str) -> list[int]:
+        if retriever == "bm25":
+            return search(index, query, DEPTH)
+        if retriever == "dense":
+            return dense.search(query, DEPTH)
+        if REFERENCE.search(query):
+            return rrf([search(index, query, DEPTH), dense.search(query, DEPTH)], DEPTH)
+        return dense.search(query, DEPTH)
 
     units = Units(load_units([act.key for act in ACTS]))
     questions = load_questions()
@@ -141,7 +174,7 @@ def main() -> None:
         rankings = {qid: expand(found, level, units) for qid, found in ranked.items()}
         results = score(rankings, questions)
         settings = {"chunking": "small chunks (chunk.py)", "expansion": level, "retrieval": retriever,
-                    retriever: details, "depth": DEPTH}
+                    **details, "depth": DEPTH}
         path = write_run(f"{retriever}_{level}", settings, results)
         print(f"\n== {retriever} {level} ({path})\n{report(results)}")
 
