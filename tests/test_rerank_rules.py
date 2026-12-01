@@ -1,6 +1,6 @@
-"""Rerank ordering, tested with a stand-in for the reranker server."""
+"""Rerank scoring and ordering, tested with a stand-in for the reranker server."""
 
-from regready.rerank import Reranker
+from regready.rerank import Reranker, by_score
 
 
 def fake_reranker(scores_by_text):
@@ -9,13 +9,11 @@ def fake_reranker(scores_by_text):
     return reranker
 
 
-def test_top_candidates_are_reordered_by_score():
-    texts = ["a", "b", "c"]
+def test_scores_are_keyed_by_candidate_index():
     reranker = fake_reranker({"a": 0.1, "b": 0.9, "c": 0.5})
-    assert reranker.rerank("q", [0, 1, 2], texts, depth=3) == [1, 2, 0]
+    assert reranker.score_ids("q", [2, 0], ["a", "b", "c"]) == {2: 0.5, 0: 0.1}
+    assert reranker.score_ids("q", [], ["a"]) == {}
 
 
-def test_candidates_past_depth_keep_their_order():
-    texts = ["a", "b", "c", "d"]
-    reranker = fake_reranker({"a": 0.1, "b": 0.9})
-    assert reranker.rerank("q", [0, 1, 2, 3], texts, depth=2) == [1, 0, 2, 3]
+def test_candidates_are_ordered_by_score_and_ties_keep_their_order():
+    assert by_score({3: 0.2, 1: 0.9, 2: 0.2}) == [1, 3, 2]

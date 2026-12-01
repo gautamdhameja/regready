@@ -29,12 +29,12 @@ from openai import OpenAI
 from pydantic import BaseModel
 
 from regready.corpus import ACTS, eurlex_url
-from regready.generate import LOOKUP, RERANK, RETRIEVER, REWRITE, SERVER, answer, cited, context
+from regready.generate import LINKS, LOOKUP, RERANK, RETRIEVER, REWRITE, SERVER, answer, cited, context
 from regready.retrieve import CHUNKS, Units, build
 from regready.score import load_units
 
 chunks = [json.loads(line) for line in open(CHUNKS)]
-find, _, _ = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP)
+find, _, _ = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP, LINKS)
 units = Units(load_units([act.key for act in ACTS]))
 client = OpenAI(base_url=f"{SERVER}/v1", api_key="local")
 

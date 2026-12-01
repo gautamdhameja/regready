@@ -40,10 +40,11 @@ class Reranker:
             scores[r["index"]] = r["relevance_score"]
         return scores
 
-    def rerank(self, query: str, candidates: list[int], texts: list[str], depth: int) -> list[int]:
-        """Reorder the first depth candidates by reranker score. Candidates
-        past depth keep their order after them."""
-        head = candidates[:depth]
-        scores = self.scores(query, [texts[i] for i in head])
-        ranked = [i for _, i in sorted(zip(scores, head), key=lambda pair: -pair[0])]
-        return ranked + candidates[depth:]
+    def score_ids(self, query: str, ids: list[int], texts: list[str]) -> dict[int, float]:
+        """Reranker score of each candidate, by index into texts."""
+        return dict(zip(ids, self.scores(query, [texts[i] for i in ids]))) if ids else {}
+
+
+def by_score(scores: dict[int, float]) -> list[int]:
+    """Candidate indexes, best score first. Ties keep their order."""
+    return sorted(scores, key=lambda i: -scores[i])

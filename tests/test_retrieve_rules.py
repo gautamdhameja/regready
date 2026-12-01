@@ -79,3 +79,24 @@ def test_markers_below_the_piece_level_are_put_back_once():
     article = {"paragraph": None, "point": None}
     assert marked(blocks, article) == ["1. Lead-in:", "(a) first;", "more of the first;", "2. Second paragraph."]
     assert marked(blocks[:3], {"paragraph": "1", "point": None}) == ["Lead-in:", "(a) first;", "more of the first;"]
+
+
+def test_links_join_citing_and_cited_chunks_both_ways():
+    from regready.retrieve import Links
+    blocks = [{"act": "ai_act", "seq": seq, "unit": unit, "number": number, "part": None, "paragraph": paragraph,
+               "point": point, "kind": "text"}
+              for seq, unit, number, paragraph, point in [(1, "article", "6", "2", None), (2, "annex", "III", "4", "a"),
+                                                          (3, "annex", "III", "4", "b"), (4, "article", "7", "1", None)]]
+    chunks = [{"act": "ai_act", "blocks": [seq]} for seq in (1, 2, 3, 4)]
+    blocks.append({"act": "gdpr", "seq": 1, "unit": "article", "number": "22", "part": None, "paragraph": "1",
+                   "point": None, "kind": "text"})
+    chunks.append({"act": "gdpr", "blocks": [1]})
+    refs = [{"source": "ai_act:article:6::2:", "seq": 1, "status": "resolved",
+             "targets": [{"act": "ai_act", "unit": "annex", "number": "III"}]},
+            {"source": "ai_act:article:7::1:", "seq": 4, "status": "resolved",
+             "targets": [{"act": "gdpr", "unit": "article", "number": "22"}]},
+            {"source": "ai_act:article:7::1:", "seq": 4, "status": "unresolved", "targets": []}]
+    links = Links(chunks, blocks, refs)
+    assert links.linked(0) == [1, 2]
+    assert links.linked(1) == [0]
+    assert links.linked(3) == [4]

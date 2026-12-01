@@ -196,3 +196,41 @@ Remaining gaps:
 - q016: NIS2 Article 4(1) and DORA Article 1(2), which decide the question, are not retrieved.
 - q018: the answer does not say that NIS2 applies only to entities in its scope.
 - Unanswerable: the frontier side answered q022 with real fines and q024 with the state of negotiations, both accurate and flagged as outside the law text. The local side abstains on q024 and explains how fines are calculated for q022.
+
+## 2026-12-01: Reference links
+
+The retrieved context often cites the provision that answers the question, or is cited by it. AI Act Article 6(2) cites Annex III. Article 113, point (a), cites the new Article 5(1) points (ba) and (bb). Data Act Article 50 cites Article 3(1).
+
+With `--links N`, the cross-references from `refs.py` are followed from the top N reranked chunks, in both directions. The linked chunks are scored by the reranker against the question and merged in by score. Paragraph level:
+
+| Run | Recall@750 | Recall@1500 | Recall@3000 | MRR | nDCG@10 | Missed at 1,500 |
+|---|---|---|---|---|---|---|
+| Rewrite and lookup | 0.71 | 0.86 | 0.90 | 0.76 | 0.71 | q011, q012, q014, q016, q017 |
+| + links from top 5 (kept) | 0.75 | 0.93 | 0.96 | 0.77 | 0.74 | q011, q012, q016 |
+| + links from top 10 | 0.75 | 0.91 | 0.94 | 0.76 | 0.72 | q011, q012, q016 |
+
+The top 10 numbers come from a prototype script, not a run record.
+
+Placing each linked chunk right after the chunk that links to it, instead of merging by score, gave recall@1500 0.85 (prototype, dropped).
+
+q011 is still missed: Annex III, point 4(a), reaches the reranker through Article 6(2), but scores low against a question about dates.
+
+### Bridges between acts: dropped
+
+q016 asks whether a bank reports under NIS2 or DORA. The deciding provisions, NIS2 Article 4(1) and DORA Article 1(2), are linked to each other but to nothing retrieved. For questions that name two or more acts, the chunks where one of those acts cites another were added as candidates. DORA Article 1(2) scored 0.17 on its own, because its meaning is in the article it cites, so bridges were scored with the cited text appended (0.99 for DORA Article 1(2)).
+
+| Run | Recall@750 | Recall@1500 | Recall@3000 | MRR |
+|---|---|---|---|---|
+| Links | 0.75 | 0.93 | 0.96 | 0.77 |
+| Links and bridges | 0.70 | 0.94 | 0.97 | 0.75 |
+
+Bridges found DORA Article 1(2) for q016 but pushed Data Act Article 1(5) out of the top 750 words for q019: the Data Act has 39 references to the GDPR, and the appended GDPR text inflated their scores. The run record was deleted with the code by mistake. Following references from the model, as in the agentic mode, is the next approach for q016.
+
+### Answers with links
+
+| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per question |
+|---|---|---|---|---|---|
+| Prompt 3, rewrite and lookup | 0.83 | 0.45 | 0 | 4 | 9 |
+| Prompt 3, with links (kept) | 0.93 | 0.44 | 0 | 4 | 8 |
+
+On the 14 frontier comparison questions, the local score stays at 67 of 72. q018 gains a point: the AI Act deadline is now stated only for incidents that involve an AI system. q011 loses one: without Annex III in context, the answer gives both the Annex I and Annex III dates instead of placing CV screening in Annex III. The questions that links fixed, q014 and q017, are not in the comparison set.

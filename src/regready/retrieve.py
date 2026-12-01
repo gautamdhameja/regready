@@ -36,6 +36,13 @@ search queries in legal terms (see rewrite.py). Each query adds its top
 REWRITE_DEPTH chunks to the candidates, and the reranker orders them all
 against the original question. The LLM server must be running.
 
+Reference links (--links N, with --rerank) follow the cross-references of
+the top N reranked chunks, in both directions: the provisions they cite and
+the provisions that cite them (see refs.py). The linked chunks are scored by
+the reranker and merged in by score. A question about "the rules for
+high-risk systems" retrieves Article 6(2), which cites Annex III, where the
+answer is.
+
 Named lookup (--lookup) puts the chunks of any article, annex or recital
 the question names first, in document order. It works only when the
 question names exactly one act, such as "Article 21 of NIS2" or "GDPR
@@ -45,7 +52,7 @@ Run: uv run python -m regready.retrieve bm25
      uv run python -m regready.retrieve dense
      uv run python -m regready.retrieve hybrid
      uv run python -m regready.retrieve hybrid --rerank 50
-     uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup
+     uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup --links 5
 Each run scores every expansion level and writes one run record per level
 to eval/runs/ (see score.py).
 """
@@ -63,10 +70,10 @@ from regready.chunk import label, lead_ins, parents
 from regready.corpus import ACTS, KEY_BY_NUMBER, NAME_BY_KEY
 from regready.embed import VECTORS_DIR, DenseIndex, server_model
 from regready.parse import LOCATION
-from regready.refs import ACT_MENTION, REFERENCE, read_chain, split_ident
-from regready.rerank import Reranker
+from regready.refs import ACT_MENTION, OUT_DIR as REFS_DIR, REFERENCE, read_chain, split_ident
+from regready.rerank import Reranker, by_score
 from regready.rewrite import MAX_QUERIES, PROMPT, Rewriter
-from regready.score import load_questions, load_units, report, score, write_run
+from regready.score import gold_blocks, load_questions, load_units, report, score, write_run
 
 CHUNKS = Path("data/chunks/blocks.jsonl")
 LEVELS = ("chunk", "point", "paragraph", "article")
@@ -181,6 +188,32 @@ def expand(chunks: list[dict], level: str, units: Units) -> list[dict]:
     return pieces
 
 
+class Links:
+    """Chunks linked by resolved cross-references, in both directions."""
+
+    def __init__(self, chunks: list[dict], blocks: list[dict], refs: list[dict]):
+        chunk_of = {(c["act"], seq): i for i, c in enumerate(chunks) for seq in c["blocks"]}
+        targets: dict[str, list[int]] = {}  # target as JSON -> chunks it covers
+        self.links: dict[int, set[int]] = defaultdict(set)
+        for ref in refs:
+            source = chunk_of.get((ref["source"].split(":")[0], ref["seq"]))
+            if ref["status"] != "resolved" or source is None:
+                continue
+            for target in ref["targets"]:
+                if "unit" not in target:
+                    continue  # a chapter
+                key = json.dumps(target, sort_keys=True)
+                if key not in targets:
+                    targets[key] = sorted({chunk_of[b] for b in gold_blocks(target, blocks) if b in chunk_of})
+                for i in targets[key]:
+                    if i != source:
+                        self.links[source].add(i)
+                        self.links[i].add(source)
+
+    def linked(self, i: int) -> list[int]:
+        return sorted(self.links[i])
+
+
 def named_units(question: str) -> list[str]:
     """Unit cites, such as "nis2:article:21:::", of the articles, annexes
     and recitals the question names, if it names exactly one act."""
@@ -197,17 +230,18 @@ def named_units(question: str) -> list[str]:
 
 
 def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False,
-          lookup: bool = False) -> tuple[Callable[[str], list[int]], dict, str]:
+          lookup: bool = False, links: int = 0) -> tuple[Callable[[str], list[int]], dict, str]:
     """A search function for the retriever, the settings that describe it,
     and a short name for run records, such as "hybrid+rerank20".
 
     The search function takes a question and returns chunk indexes, best
     first. With rerank > 0, the top rerank chunks are reordered by the
     reranker. rewrite adds candidates from rewritten queries before
-    reranking. lookup puts the chunks of named units first.
+    reranking. links adds the chunks linked to the top links reranked
+    chunks. lookup puts the chunks of named units first.
     """
-    if rewrite and not rerank:
-        raise ValueError("rewrite needs rerank: the reranker orders the added candidates")
+    if (rewrite or links) and not rerank:
+        raise ValueError("rewrite and links need rerank: the reranker orders the added candidates")
     details = {}
     if retriever in ("bm25", "hybrid"):
         index = bm25_index([c["text"] for c in chunks])
@@ -241,15 +275,22 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
             details["rewrite"] = {"model": rewriter.model, "prompt": PROMPT, "max_queries": MAX_QUERIES,
                                   "depth": REWRITE_DEPTH, "temperature": 0}
             name += "+rewrite"
+        refs = [json.loads(line) for act in ACTS for line in open(REFS_DIR / f"{act.key}.jsonl")]
+        graph = Links(chunks, load_units([act.key for act in ACTS]), refs) if links else None
+        if graph:
+            details["links"] = {"top": links, "directions": "cited and citing", "source": "data/refs"}
+            name += f"+links{links}"
 
         def find(query: str) -> list[int]:
             candidates = first_stage(query)
             pool = candidates[:rerank]
             for q in rewriter(query) if rewriter else []:
                 pool += first_stage(q)[:REWRITE_DEPTH]
-            pool = list(dict.fromkeys(pool))
-            rest = [i for i in candidates if i not in set(pool)]
-            return reranker.rerank(query, pool + rest, texts, len(pool))
+            scores = reranker.score_ids(query, list(dict.fromkeys(pool)), texts)
+            if graph:
+                linked = [j for i in by_score(scores)[:links] for j in graph.linked(i) if j not in scores]
+                scores |= reranker.score_ids(query, list(dict.fromkeys(linked)), texts)
+            return by_score(scores) + [i for i in candidates if i not in scores]
 
     if lookup:
         by_unit = defaultdict(list)
@@ -273,11 +314,13 @@ def main() -> None:
                         help="rerank the top N chunks with the reranker server")
     parser.add_argument("--rewrite", action="store_true", help="add candidates from queries the LLM rewrites")
     parser.add_argument("--lookup", action="store_true", help="put the units the question names first")
+    parser.add_argument("--links", type=int, default=0, metavar="N",
+                        help="add chunks linked by cross-references to the top N reranked chunks")
     args = parser.parse_args()
     retriever = args.retriever
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    find, details, name = build(retriever, args.rerank, chunks, args.rewrite, args.lookup)
+    find, details, name = build(retriever, args.rerank, chunks, args.rewrite, args.lookup, args.links)
 
     units = Units(load_units([act.key for act in ACTS]))
     questions = load_questions()

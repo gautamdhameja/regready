@@ -2,9 +2,9 @@
 
 Classic RAG: retrieve once, then answer. For each question:
 
-  1. Retrieve chunks (hybrid search with rewritten queries and named
-     lookup, top candidates reranked; see retrieve.py), expand them to
-     paragraphs and cut them to the word budget.
+  1. Retrieve chunks (hybrid search with rewritten queries, reference
+     links and named lookup, candidates reranked; see retrieve.py), expand
+     them to paragraphs and cut them to the word budget.
   2. Number the paragraphs and give them to the LLM with the question.
   3. The LLM answers in JSON: whether it abstains, a short answer and a full
      answer. The full answer cites each statement with a source number in
@@ -39,7 +39,7 @@ from regready.rewrite import SERVER
 from regready.score import (load_questions, load_units, summarize_answers, score_answer, within_budget,
                             write_answers)
 
-RETRIEVER, RERANK, REWRITE, LOOKUP = "hybrid", 20, True, True
+RETRIEVER, RERANK, REWRITE, LOOKUP, LINKS = "hybrid", 20, True, True, 5
 LEVEL, BUDGET = "paragraph", 1500
 
 SYSTEM = """You answer questions about EU digital regulations: the AI Act, GDPR, DORA, NIS2 and the Data Act.
@@ -124,7 +124,7 @@ def main() -> None:
     args = parser.parse_args()
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    find, details, name = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP)
+    find, details, name = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP, LINKS)
     units_list = load_units([act.key for act in ACTS])
     units = Units(units_list)
     client = OpenAI(base_url=f"{SERVER}/v1", api_key="local")
