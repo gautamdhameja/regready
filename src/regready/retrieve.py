@@ -28,9 +28,13 @@ also gets the lead-in it completes. Blocks already in an earlier piece are
 left out, and a piece with no new blocks is skipped. So two chunks from the
 same paragraph become one piece, and the word budget is not spent twice.
 
+Reranking (--rerank N) reorders the top N chunks with a cross-encoder (see
+rerank.py). The reranker server must be running.
+
 Run: uv run python -m regready.retrieve bm25
      uv run python -m regready.retrieve dense
      uv run python -m regready.retrieve hybrid
+     uv run python -m regready.retrieve hybrid --rerank 50
 Each run scores every expansion level and writes one run record per level
 to eval/runs/ (see score.py).
 """
@@ -47,6 +51,7 @@ from regready.corpus import ACTS, NAME_BY_KEY
 from regready.embed import VECTORS_DIR, DenseIndex, server_model
 from regready.parse import LOCATION
 from regready.refs import REFERENCE
+from regready.rerank import Reranker
 from regready.score import load_questions, load_units, report, score, write_run
 
 CHUNKS = Path("data/chunks/blocks.jsonl")
@@ -144,7 +149,10 @@ def expand(chunks: list[dict], level: str, units: Units) -> list[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("retriever", choices=["bm25", "dense", "hybrid"])
-    retriever = parser.parse_args().retriever
+    parser.add_argument("--rerank", type=int, default=0, metavar="N",
+                        help="rerank the top N chunks with the reranker server")
+    args = parser.parse_args()
+    retriever = args.retriever
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
     details = {}
@@ -167,6 +175,17 @@ def main() -> None:
             return rrf([search(index, query, DEPTH), dense.search(query, DEPTH)], DEPTH)
         return dense.search(query, DEPTH)
 
+    name = retriever
+    if args.rerank:
+        reranker = Reranker()
+        details["rerank"] = {"model": reranker.model, "candidates": args.rerank}
+        name += f"+rerank{args.rerank}"
+        first_stage = find
+        texts = [c["text"] for c in chunks]
+
+        def find(query: str) -> list[int]:
+            return reranker.rerank(query, first_stage(query), texts, args.rerank)
+
     units = Units(load_units([act.key for act in ACTS]))
     questions = load_questions()
     ranked = {q["id"]: [chunks[i] for i in find(q["question"])] for q in questions}
@@ -175,8 +194,8 @@ def main() -> None:
         results = score(rankings, questions)
         settings = {"chunking": "small chunks (chunk.py)", "expansion": level, "retrieval": retriever,
                     **details, "depth": DEPTH}
-        path = write_run(f"{retriever}_{level}", settings, results)
-        print(f"\n== {retriever} {level} ({path})\n{report(results)}")
+        path = write_run(f"{name}_{level}", settings, results)
+        print(f"\n== {name} {level} ({path})\n{report(results)}")
 
 
 if __name__ == "__main__":

@@ -73,3 +73,20 @@ Dense alone, plus RRF with BM25 when the question names a legal identifier, such
 | Routed hybrid | 0.70 | 0.71 | 0.77 | 0.60 |
 
 The gain comes from the three `identifier` questions (recall@750 0.83 against 0.50). The other 16 questions get dense results unchanged. The evidence rests on three questions, so the eval set needs more `identifier` questions to confirm it.
+
+## 2026-12-01: Reranking
+
+Qwen3-Reranker-0.6B (Q8_0, `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`) through llama.cpp. It rescores the top N chunks from the routed hybrid. Kept, with N = 20.
+
+| Run | Recall@750 | Recall@1500 | Recall@3000 | MRR | Rerank time per question |
+|---|---|---|---|---|---|
+| Routed hybrid, no reranking | 0.70 | 0.71 | 0.77 | 0.60 | none |
+| Rerank top 20 | 0.75 | 0.82 | 0.82 | 0.68 | 0.7 s |
+| Rerank top 50 | 0.73 | 0.82 | 0.82 | 0.67 | 1.8 s |
+| Rerank top 100 | 0.75 | 0.81 | 0.86 | 0.64 | 3.3 s |
+
+The three depths differ by about one question, which is within noise. Rerank time grows with N, so N = 20 is kept. Times are on an M4 Pro.
+
+The GGUF holds a fixed instruction, "Given a web search query, retrieve relevant passages that answer the query". A legal-domain instruction is not tested, because llama-server cannot change it per request.
+
+Not yet tested: Qwen3-Reranker-4B. Many community GGUF conversions of Qwen3-Reranker return near-zero scores for every pair (llama.cpp issue #16407), so any 4B file must be checked first.

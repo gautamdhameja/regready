@@ -6,9 +6,9 @@ The project also compares three ways of answering: classic retrieval, an agent t
 
 ## Status
 
-Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, and BM25, dense and hybrid retrieval. See [eval/experiments.md](eval/experiments.md) for results.
+Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, and BM25, dense and hybrid retrieval, and reranking. See [eval/experiments.md](eval/experiments.md) for results.
 
-Next: reranking.
+Next: answer generation with the local LLM.
 
 ## Requirements
 
@@ -35,11 +35,11 @@ Each stage reads the output of the stage before it and writes its own output to 
 | Resolve cross-references | `uv run python -m regready.refs` | `data/refs/` |
 | Build chunks | `uv run python -m regready.chunk` | `data/chunks/` |
 | Embed chunks (needs the embedding server) | `uv run python -m regready.embed` | `data/vectors/` |
-| Run and score retrieval | `uv run python -m regready.retrieve bm25`, `dense` or `hybrid` | `eval/runs/` |
+| Run and score retrieval | `uv run python -m regready.retrieve hybrid --rerank 20` (also `bm25` or `dense`, with or without `--rerank`) | `eval/runs/` |
 
 Extraction takes a few minutes and downloads docling's layout models on the first run. The other stages take seconds.
 
-### Embedding server
+### Model servers
 
 Start llama-server with the embedding model before the embed and dense retrieval stages. The first run downloads the model (4.3 GB) from Hugging Face:
 
@@ -48,6 +48,12 @@ llama-server -m "$(hf download Qwen/Qwen3-Embedding-4B-GGUF Qwen3-Embedding-4B-Q
 ```
 
 Embedding all chunks takes about 8 minutes on an M4 Pro.
+
+For `--rerank`, start the reranker in a second terminal (0.6 GB):
+
+```bash
+llama-server -m "$(hf download ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF qwen3-reranker-0.6b-q8_0.gguf --quiet)" --reranking -c 16384 -b 8192 -ub 8192 --port 8082
+```
 
 The parser checks its own output. It exits with an error if the structure of an act looks wrong.
 
