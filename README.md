@@ -6,9 +6,9 @@ The project also compares three ways of answering: classic retrieval, an agent t
 
 ## Status
 
-Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, and BM25, dense and hybrid retrieval, and reranking. See [eval/experiments.md](eval/experiments.md) for results.
+Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, and BM25, dense and hybrid retrieval, reranking, and answer generation with a local LLM (classic RAG). See [eval/experiments.md](eval/experiments.md) for results.
 
-Next: answer generation with the local LLM.
+Next: a judge for answer correctness, checked against hand labels, and the frontier baseline.
 
 ## Requirements
 
@@ -36,6 +36,7 @@ Each stage reads the output of the stage before it and writes its own output to 
 | Build chunks | `uv run python -m regready.chunk` | `data/chunks/` |
 | Embed chunks (needs the embedding server) | `uv run python -m regready.embed` | `data/vectors/` |
 | Run and score retrieval | `uv run python -m regready.retrieve hybrid --rerank 20` (also `bm25` or `dense`, with or without `--rerank`) | `eval/runs/` |
+| Answer the eval questions (needs all three servers) | `uv run python -m regready.generate` (add `--thinking` to let the model reason first) | `eval/runs/` |
 
 Extraction takes a few minutes and downloads docling's layout models on the first run. The other stages take seconds.
 
@@ -54,6 +55,14 @@ For `--rerank`, start the reranker in a second terminal (0.6 GB):
 ```bash
 llama-server -m "$(hf download ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF qwen3-reranker-0.6b-q8_0.gguf --quiet)" --reranking -c 16384 -b 8192 -ub 8192 --port 8082
 ```
+
+For answer generation, start the LLM in a third terminal (20.5 GB):
+
+```bash
+llama-server -m "$(hf download ggml-org/Qwen3.6-35B-A3B-GGUF Qwen3.6-35B-A3B-Q4_K_M.gguf --quiet)" -c 32768 -np 1 --jinja --port 8083
+```
+
+The three servers use about 30 GB of memory together.
 
 The parser checks its own output. It exits with an error if the structure of an act looks wrong.
 

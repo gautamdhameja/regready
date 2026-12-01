@@ -23,6 +23,9 @@ Metrics per question:
                   citation that no higher-ranked piece holds. The ideal
                   ranking finds one new citation at each rank.
 
+Answers are scored for citations and abstention (see score_answer).
+Correctness and faithfulness need a judge and are not scored here.
+
 Run record, written to eval/runs/<date>_<name>.json:
 
   date, name    when the run was made and a short name for it
@@ -47,11 +50,11 @@ UNITS_DIR = Path("data/units")
 RUNS_DIR = Path("eval/runs")
 
 
-def load_questions(path: Path = QUESTIONS) -> list[dict]:
-    """Questions with gold citations. Unanswerable questions are scored at
-    the generation stage."""
+def load_questions(path: Path = QUESTIONS, scored_only: bool = True) -> list[dict]:
+    """Questions with gold citations, or all questions. Unanswerable
+    questions are scored only at the generation stage."""
     questions = tomllib.load(open(path, "rb"))["questions"]
-    return [q for q in questions if q["gold"]]
+    return [q for q in questions if q["gold"] or not scored_only]
 
 
 def load_units(acts) -> list[dict]:
@@ -134,14 +137,65 @@ def score(rankings: dict[str, list[dict]], questions: list[dict] | None = None,
     return [score_question(q, rankings[q["id"]], units) for q in questions]
 
 
-def write_run(name: str, settings: dict, results: list[dict]) -> Path:
+def write_record(name: str, settings: dict, summary: dict, results: list[dict]) -> Path:
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     today = date.today().isoformat()
     path = RUNS_DIR / f"{today}_{name}.json"
-    record = {"date": today, "name": name, "settings": settings,
-              "summary": summarize(results), "questions": results}
+    record = {"date": today, "name": name, "settings": settings, "summary": summary, "questions": results}
     path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
     return path
+
+
+def write_run(name: str, settings: dict, results: list[dict]) -> Path:
+    return write_record(name, settings, summarize(results), results)
+
+
+# --- Answers ---
+
+
+def score_answer(question: dict, abstained: bool, cited: list[dict], units: list[dict]) -> dict:
+    """Citation and abstention scores for one answer. cited holds the
+    context pieces the answer cites.
+
+    Answerable questions:
+      citation_recall     share of gold citations the answer cites
+      citation_precision  share of cited pieces that hold a gold block;
+                          0 if nothing is cited
+      abstained           1 if the system wrongly abstained
+    Unanswerable questions:
+      abstained           1 if the system correctly abstained
+    """
+    if not question["gold"]:
+        return {"abstained": float(abstained)}
+    targets = [gold_blocks(g, units) for g in question["gold"]]
+    blocks = set().union(*(held(p) for p in cited))
+    gold = set().union(*targets)
+    return {
+        "citation_recall": sum(bool(t & blocks) for t in targets) / len(targets),
+        "citation_precision": sum(bool(held(p) & gold) for p in cited) / len(cited) if cited else 0.0,
+        "abstained": float(abstained),
+    }
+
+
+def summarize_answers(results: list[dict]) -> dict[str, dict[str, float]]:
+    """Mean of every answer score per question type, answerable questions
+    overall, and unanswerable questions."""
+    answerable = [r for r in results if r["type"] != "unanswerable"]
+    groups = {"answerable": answerable}
+    for r in results:
+        groups.setdefault(r["type"], []).append(r)
+    summary = {}
+    for name, group in groups.items():
+        row = {"questions": len(group)}
+        for metric in group[0]["scores"]:
+            row[metric] = round(sum(r["scores"][metric] for r in group) / len(group), 3)
+        row["seconds"] = round(sum(r["seconds"] for r in group) / len(group), 1)
+        summary[name] = row
+    return summary
+
+
+def write_answers(name: str, settings: dict, results: list[dict]) -> Path:
+    return write_record(name, settings, summarize_answers(results), results)
 
 
 def report(results: list[dict]) -> str:

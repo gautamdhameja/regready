@@ -42,6 +42,7 @@ to eval/runs/ (see score.py).
 import argparse
 import json
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from pathlib import Path
 
 import bm25s
@@ -146,15 +147,14 @@ def expand(chunks: list[dict], level: str, units: Units) -> list[dict]:
     return pieces
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("retriever", choices=["bm25", "dense", "hybrid"])
-    parser.add_argument("--rerank", type=int, default=0, metavar="N",
-                        help="rerank the top N chunks with the reranker server")
-    args = parser.parse_args()
-    retriever = args.retriever
+def build(retriever: str, rerank: int, chunks: list[dict]) -> tuple[Callable[[str], list[int]], dict, str]:
+    """A search function for the retriever, the settings that describe it,
+    and a short name for run records, such as "hybrid+rerank20".
 
-    chunks = [json.loads(line) for line in open(CHUNKS)]
+    The search function takes a question and returns chunk indexes, best
+    first. With rerank > 0, the top rerank chunks are reordered by the
+    reranker.
+    """
     details = {}
     if retriever in ("bm25", "hybrid"):
         index = bm25_index([c["text"] for c in chunks])
@@ -176,15 +176,29 @@ def main() -> None:
         return dense.search(query, DEPTH)
 
     name = retriever
-    if args.rerank:
+    if rerank:
         reranker = Reranker()
-        details["rerank"] = {"model": reranker.model, "candidates": args.rerank}
-        name += f"+rerank{args.rerank}"
+        details["rerank"] = {"model": reranker.model, "candidates": rerank}
+        name += f"+rerank{rerank}"
         first_stage = find
         texts = [c["text"] for c in chunks]
 
         def find(query: str) -> list[int]:
-            return reranker.rerank(query, first_stage(query), texts, args.rerank)
+            return reranker.rerank(query, first_stage(query), texts, rerank)
+
+    return find, details, name
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("retriever", choices=["bm25", "dense", "hybrid"])
+    parser.add_argument("--rerank", type=int, default=0, metavar="N",
+                        help="rerank the top N chunks with the reranker server")
+    args = parser.parse_args()
+    retriever = args.retriever
+
+    chunks = [json.loads(line) for line in open(CHUNKS)]
+    find, details, name = build(retriever, args.rerank, chunks)
 
     units = Units(load_units([act.key for act in ACTS]))
     questions = load_questions()

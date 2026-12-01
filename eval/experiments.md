@@ -90,3 +90,37 @@ The three depths differ by about one question, which is within noise. Rerank tim
 The GGUF holds a fixed instruction, "Given a web search query, retrieve relevant passages that answer the query". A legal-domain instruction is not tested, because llama-server cannot change it per request.
 
 Not yet tested: Qwen3-Reranker-4B. Many community GGUF conversions of Qwen3-Reranker return near-zero scores for every pair (llama.cpp issue #16407), so any 4B file must be checked first.
+
+## 2026-12-01: Answer generation (classic RAG)
+
+Qwen3.6-35B-A3B (Q4_K_M, `ggml-org/Qwen3.6-35B-A3B-GGUF`) through llama.cpp, with the sampling settings from its model card. Context: routed hybrid, top 20 reranked, expanded to paragraphs, 1,500 words. The model answers in JSON and cites provisions by number. All 24 questions, including the 5 unanswerable ones.
+
+These scores are mechanical: they check citations against gold and the abstain flag. Correctness and faithfulness need a judge and are not scored yet.
+
+| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per question |
+|---|---|---|---|---|---|
+| Prompt 1, no thinking | 0.81 | 0.38 | 4 | 5 | 7 |
+| Prompt 2, no thinking (kept) | 0.81 | 0.37 | 0 | 5 | 9 |
+| Prompt 2, thinking | 0.81 | 0.34 | 0 | 3 | 61 |
+
+Citation recall equals retrieval recall for this context (0.81), so the model cites almost every gold provision it receives. Missing citations are retrieval misses. Citation precision is low because answers also cite related provisions, such as GDPR Article 33(3) next to 33(1). A judge must decide whether those extra citations support the answer.
+
+### Prompt 1: dropped
+
+Prompt 1 said to abstain if the provisions "do not answer the question". The model abstained on 4 answerable questions:
+
+- q019: it found the answer, Data Act Article 1(5), but abstained because the provisions did not cover "all scenarios".
+- q014: it returned empty answers, which the schema allowed.
+- q011: Annex III, point 4(a), was not retrieved, so it could not tell whether a CV-screening tool is high-risk.
+- q012: it could not tell which prohibitions are new. The cleanup step removes the consolidation markers, such as ▼M1, that show which text the 2026 amendment added.
+
+Prompt 2 answers the part the provisions support, says what is missing, and abstains only if they answer none of the question. The schema requires non-empty answers. These rules came from reading the failures above, but they are general and name no question.
+
+### Thinking mode: dropped
+
+Thinking used about 3,200 output tokens per answer against 300, and took 7 times as long. Citation recall did not change. It answered 2 unanswerable questions: for q022, which asks how regulators have fined companies, it explained how fines are calculated under GDPR Article 83 instead of saying the corpus has no enforcement cases.
+
+### Open issues
+
+- The consolidation markers removed in cleanup show which text each amendment added. Keeping them as metadata could answer "what changed" questions such as q012.
+- q011 needs AI Act Annex III, point 4(a), which retrieval misses. Following cross-references, as in the agentic mode, may find it.
