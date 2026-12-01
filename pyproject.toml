@@ -10,8 +10,10 @@ requires-python = ">=3.13"
 dependencies = [
     "bm25s>=0.3.16",
     "docling>=2.137.0",
+    "fastapi>=0.163.1",
     "openai>=3.52.0",
     "roman>=5.2",
+    "uvicorn>=0.54.0",
 ]
 
 [build-system]

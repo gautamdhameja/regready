@@ -6,7 +6,7 @@ The project also compares three ways of answering: classic retrieval, an agent t
 
 ## Status
 
-Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, and BM25, dense and hybrid retrieval, reranking, and answer generation with a local LLM (classic RAG). See [eval/experiments.md](eval/experiments.md) for results.
+Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, and BM25, dense and hybrid retrieval, reranking, and answer generation with a local LLM (classic RAG), and a chat front end. See [eval/experiments.md](eval/experiments.md) for results.
 
 Next: a judge for answer correctness, checked against hand labels, and the frontier baseline.
 
@@ -16,6 +16,7 @@ Next: a judge for answer correctness, checked against hand labels, and the front
 - [uv](https://docs.astral.sh/uv/)
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) for the local models, such as `brew install llama.cpp`
 - The Hugging Face CLI, `hf`, to download models
+- Node.js 24 or later, for the chat front end
 
 Install the dependencies:
 
@@ -66,6 +67,24 @@ The three servers use about 30 GB of memory together.
 
 The parser checks its own output. It exits with an error if the structure of an act looks wrong.
 
+## Chat front end
+
+`web/` holds a Next.js chat app. It sends each question to a Python API (`src/regready/api.py`), which answers it with classic RAG, as `regready.generate` does. Each `[n]` in an answer links to its source below the answer. Each source links to its article, annex or recital on EUR-Lex. Each question is answered on its own: earlier questions are not sent to the model.
+
+Start the three model servers first, then the API:
+
+```bash
+uv run uvicorn regready.api:app --port 8000
+```
+
+Then, in another terminal, the app:
+
+```bash
+cd web && npm install && npm run dev
+```
+
+Open http://localhost:3000. To use an API on another address, set `REGREADY_API_URL`.
+
 ## Run the tests
 
 ```bash
@@ -83,6 +102,7 @@ The rule tests use small hand-made inputs and need no data. The corpus tests che
 | `eval/` | The eval set and its format and scoring rules |
 | `src/regready/` | One module per pipeline stage. Each module's docstring describes its output format. |
 | `tests/` | Rule tests and corpus tests |
+| `web/` | The chat front end (Next.js) |
 
 ## License
 

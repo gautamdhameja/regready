@@ -84,6 +84,12 @@ def cited(answer: str, pieces: list[dict]) -> tuple[list[dict], list[int]]:
     return valid, [n for n in numbers if not 1 <= n <= len(pieces)]
 
 
+def context(question: str, find, chunks: list[dict], units: Units) -> list[dict]:
+    """The context pieces for a question: retrieved chunks, expanded to
+    paragraphs and cut to the word budget."""
+    return within_budget(expand([chunks[i] for i in find(question)], LEVEL, units), BUDGET)
+
+
 def answer(client: OpenAI, question: str, pieces: list[dict], thinking: bool) -> dict:
     sampling = dict(SAMPLING[thinking])
     started = time.perf_counter()
@@ -119,7 +125,7 @@ def main() -> None:
     results = []
     for q in questions:
         started = time.perf_counter()
-        pieces = within_budget(expand([chunks[i] for i in find(q["question"])], LEVEL, units), BUDGET)
+        pieces = context(q["question"], find, chunks, units)
         retrieval_seconds = round(time.perf_counter() - started, 1)
         result = answer(client, q["question"], pieces, args.thinking)
         sources, invalid = cited(result["answer"], pieces)
