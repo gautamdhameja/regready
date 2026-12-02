@@ -1,0 +1,52 @@
+# Gautam's labels for 2026-12-02_sheet.md. Replace each -1 with 0, 1 or 2.
+# -1 means not labelled yet. The agreement script skips those.
+
+[[labels]]
+id = "q001"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q002"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q003"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q005"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q011"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q012"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q015"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q017"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q018"
+a = { fact = -1, cond = -1, cite = -1 }
+b = { fact = -1, cond = -1, cite = -1 }
+
+[[labels]]
+id = "q022"
+a = { scope = -1, use = -1 }
+b = { scope = -1, use = -1 }

@@ -340,3 +340,93 @@ Where frontier lost:
 On the 12 answerable questions of the first comparison, blind scoring gives local 61 and frontier 68 of 72. The first comparison, scored in this session without blinding, gave 68 and 71. Part of the gap is the answers: the local answer to q011 is worse in this run, because the LLM samples at temperature 0.7. Part is the scorer. Blind scoring is the better measure.
 
 Limits: the scorer is the same model family as the frontier side and is not validated against hand labels. Blinding is partial, because the local answers' bracketed citations look different. One question is worth about 5 percentage points. Every retrieval setting was tuned on these questions.
+
+## 2026-12-02: Run-to-run variance and answer temperature
+
+The LLM samples its answers, so two runs with the same settings can differ. To see how much, the answer stage ran three times at the model card's temperature of 0.7 and three times at 0.2. Retrieval is the same in every run: query rewriting runs at temperature 0. Compared with `regready.variance`.
+
+| Metric, answerable questions unless noted | 0.7: mean (low to high) | 0.2: mean (low to high) |
+|---|---|---|
+| Citation recall | 0.921 (0.882 to 0.947) | 0.930 (0.921 to 0.934) |
+| Citation precision | 0.500 (0.498 to 0.502) | 0.479 (0.420 to 0.517) |
+| Wrong abstentions | 0.035 (0 to 0.053) | 0.035 (0 to 0.053) |
+| Correct abstentions, unanswerable | 0.6 in every run | 0.6 in every run |
+| Invalid citation numbers per run | 0.67 (0 to 1) | 0.33 (0 to 1) |
+| Questions whose citations or abstention change | 22 of 24 | 14 of 24 |
+| Mean overlap of cited provisions between runs | 0.69 | 0.76 |
+
+Findings:
+
+- At 0.7, citation recall moves by up to 0.065 between identical runs. A single run cannot show a change smaller than that.
+- q011 abstains in some runs and not in others at both temperatures. q004 lost its only gold citation in one run at 0.7.
+- 0.2 is as good on the mechanical metrics and steadier. The experiments below use 0.2. Answer quality at 0.2 is not yet judged.
+- Correct abstentions are 3 of 5 in all six runs. The first full comparison run had 4 of 5. q022 and q023 never abstain: the context holds the GDPR fine rules and the legitimate-interest article, so the model answers from them.
+
+Runs: `runs/2026-12-02_answers_..._t0.7_run1.json` to `run3`, and `_t0.2_run1` to `run3`.
+
+## 2026-12-02: Hybrid mode, a check pass and an abstain hint
+
+Three changes aimed at the losses in the full comparison. Each ran at temperature 0.2 against the three baseline runs above. A blind Claude Opus 5.5 subagent then scored each change's first run against baseline run 1, with the same rubric and A/B method as the frontier comparison. Sheets, keys and scores are in `judge/`. Sheets are built with `regready.sheet`.
+
+All three judges scored the same baseline run, which shows the judge's own noise: 99, 99 and 96 of 114 on answerable questions. A difference of 3 points is within that noise.
+
+| Change | Citation recall (runs) | Correct abstentions (runs) | Judge, answerable: baseline → change (of 114) | Judge, unanswerable scope + use: baseline → change (of 20) | Seconds per answer | Completion tokens |
+|---|---|---|---|---|---|---|
+| Baseline | 0.934, 0.921, 0.934 | 0.6, 0.6, 0.6 | | | 6 | 315 |
+| Hybrid (`--fetch`) | 0.961, 0.961 | 0.8, 0.6 | 99 → 104 | 10 → 15 | 23 | 760 |
+| Check pass | 0.908, 0.921 | 0.4, 0.2 | 96 → 99 | 9 → 12 | 20 | 735 |
+| Abstain hint | 0.947 | 0.8 | 99 → 99 | 10 → 15 | 10 | 338 |
+
+### Hybrid mode: kept as a mode
+
+Retrieval runs first, as in classic RAG. Then the model is asked whether the answer depends on provisions it was not given, and may call two tools for up to three rounds of at most three calls: `search_provisions` (the same retrieval, new pieces only, at most 3) and `fetch_provision` (one provision by number). New pieces get the next source numbers. Then it answers in JSON as before.
+
+- It fixes q011: both runs fetched Annex III point 4, and the judge scored the answer 6 against 3. Conditions rose from 30 to 34 of 38.
+- Citation recall rose above the baseline's range in both runs. Precision fell from about 0.48 to 0.42, because the answers cite more.
+- q017 got worse (3 against 2): the model fetched Articles 13 to 25 and cited the wrong ones for instructions, accuracy and the quality system.
+- It costs about four times the time and two and a half times the tokens.
+
+Dropped on the way: with only `fetch_provision`, the model mostly replied "ready" and fetched nothing. When pushed, it asked for Annex I instead of Annex III, because it does not know which annex covers hiring. The search tool fixed this. A fetch for a unit over 600 words returns an outline of its paragraphs instead of the text.
+
+### Check pass: dropped
+
+A second call gave the model the provisions, the question and its draft, and asked it to add missing conditions, fix citations and remove what does not apply. The judge gain, 3 points, is within the judge's noise. It took more than three times as long. It also broke abstention: on q020 and q023 the draft abstained, and the checked answer set abstain to false while its text still said the provisions do not cover the question.
+
+### Abstain hint: kept as default
+
+A prompt rule: when abstaining or saying what is missing, name the kind of source that could answer, such as national law, EDPB or Commission guidance, court rulings or enforcement records, without saying what they contain. Answerable scores did not change. Unanswerable usefulness rose from 3 to 6 of 10 with scope at 9 of 10, and correct abstentions rose to 4 of 5 in its one run.
+
+### Answer temperature: 0.2 by default
+
+The baseline at 0.2 scored 96 to 99 with three judges, close to the 97 the 0.7 run scored in the frontier comparison, and it is steadier between runs. The default is now 0.2. `--temperature` sets another.
+
+### Still wrong in every run
+
+- q017: the GDPR side goes through Article 88 instead of Article 22, the Article 22(2) exceptions are missing, and the model never cites AI Act Article 6(2).
+- q012: no answer gives the 2 December 2026 application date for the new bans (Article 113(a)), and the answers mix the new bans with old ones.
+- q015: Article 4a(2) is cited where Article 4a(1) applies.
+- q022: answers from the GDPR fine rules as if they showed actual fines.
+- q003: no answer gives the condition that the user cannot access the data directly from the product.
+
+## 2026-12-02: Final settings on the tuning set and the held-out set
+
+Classic RAG with the abstain hint at temperature 0.2, and the hybrid mode with the same settings. Each ran once on the 24 tuning questions and once on the 20 held-out questions. A blind Claude Opus 5.5 subagent scored classic against hybrid on the held-out set. It also checked the held-out gold answers against the law text and found no problems.
+
+| | Tuning: classic | Tuning: hybrid | Held-out: classic | Held-out: hybrid |
+|---|---|---|---|---|
+| Citation recall | 0.908 | 0.956 | 0.951 | 1.0 |
+| Citation precision | 0.455 | 0.400 | 0.760 | 0.639 |
+| Wrong abstentions | 1 of 19 | 0 | 0 | 0 |
+| Correct abstentions | 4 of 5 | 4 of 5 | 3 of 3 | 2 of 3 |
+| Seconds per answer | 6.1 | 23.4 | 8.3 | 19.6 |
+| Judge, answerable (of 102) | | | 93 (91%) | 97 (95%) |
+| Judge, unanswerable scope + use (of 12) | | | 11 | 9 |
+
+Findings:
+
+- The held-out scores are as high as the tuning scores, so the retrieval settings were not overfitted to the tuning questions. Held-out precision is higher, partly because its questions have fewer gold citations to miss.
+- Hybrid wins on answerable questions again, 4 points here and 5 on the tuning set. That is just above the judge's noise of about 3 points. Its biggest held-out win is h017: classic said the cloud provider's support period has no fixed length.
+- Hybrid loses on unanswerable questions here (9 against 11). On h020 it answered from AI Act Article 53(1)(c) as if that said what the code of practice contains.
+- Errors common to both: missing exceptions (h012, Article 50(2); h013, joining an existing sandbox) and a wrong citation for "applies through national law" (h016, NIS2 Article 34(6)).
+
+Runs: `runs/2026-12-02_answers_..._final.json`, `_fetch_final`, `_held-out` and `_fetch_held-out`. Sheet and scores: `judge/2026-12-02_held-out*`.

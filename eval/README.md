@@ -2,7 +2,9 @@
 
 This directory holds the hand-written eval set. The eval set defines success for the pipeline. Every component change is judged against it.
 
-This page describes the question format and how retrieval is scored. The questions are in `questions.toml`, which Python reads with the standard library module `tomllib`.
+This page describes the question format and how retrieval and answers are scored. The questions are in `questions.toml`, which Python reads with the standard library module `tomllib`.
+
+`held_out.toml` holds 20 more questions in the same format, with ids `h001` to `h020`. They are never used to tune the system. Run them only to check a configuration that `questions.toml` already chose. A Claude subagent drafted them without seeing the system's code or runs, and every gold citation was checked against the parsed law text.
 
 ## Question fields
 
@@ -152,3 +154,18 @@ Each run reports:
 Each run writes a record to `eval/runs/`, which is committed. The record holds the date, the chunking strategy, the retrieval mode, the names and versions of any models, and the results. Failed and dropped approaches are recorded in `experiments.md`, with their run records where they were kept. `experiments.md` summarises every experiment and why it was kept or dropped. `baselines/` holds frontier model answers, as returned, for comparison with the local system.
 
 With the current eval set, one question is worth about 5 percentage points of overall recall, and more within its type. Treat small differences between runs as signs, not proof.
+
+## Answer scoring
+
+Answers are scored in two ways.
+
+Mechanically, by `score.py`: citation recall and precision against gold, wrong abstentions on answerable questions, and correct abstentions on unanswerable ones. Answers are sampled, so these move between identical runs. `regready.variance` compares repeated runs. At temperature 0.7, citation recall moved by up to 0.065. Run a change at least twice before trusting a small difference.
+
+By a blind judge, for what the mechanical scores miss:
+
+- `regready.sheet` builds a sheet that shows two runs' answers as A and B in random order, with each `[n]` replaced by the provision it cites. The key goes to a separate file.
+- A Claude subagent scores the sheet. It may read only the sheet and `data/units/`. Answerable questions get fact, conditions and citations, each 0 to 2. Unanswerable questions get scope and usefulness, each 0 to 2. The rubric is in `labels/2026-12-02_sheet.md`.
+- Sheets, keys and scores are in `judge/` and `baselines/`.
+- The judge's own noise: three judges gave the same run 99, 99 and 96 of 114.
+
+The judge is not yet validated against hand labels. `labels/2026-12-02_sheet.md` holds 10 answer pairs from the frontier comparison for the developer to label. `regready.agreement` compares those labels with the judge's scores.

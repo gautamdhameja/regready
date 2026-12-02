@@ -1,0 +1,233 @@
+# Held-out questions. Never use them to tune the system: run them only to
+# check a configuration that the tuning set (questions.toml) already chose.
+# Same format as questions.toml (see README.md). Drafted by a Claude subagent
+# that did not see the system's code or runs; gold citations checked against
+# data/units. Not yet reviewed by the developer.
+
+[[questions]]
+id = "h001"
+type = "lookup"
+question = "We're an investment firm. When we restore from backups, can we restore onto the same systems the data came from?"
+gold = [
+  { act = "dora", unit = "article", number = "12", paragraph = "3" },
+]
+short_answer = "No. When you restore backup data using your own systems, the systems must be physically and logically separate from the source system."
+full_answer = "When restoring backup data using own systems, financial entities shall use ICT systems that are physically and logically segregated from the source ICT system. Those ICT systems shall be securely protected from any unauthorised access or ICT corruption and allow for the timely restoration of services making use of data and system backups as necessary."
+notes = "DORA question that is not about incident reporting. The user does not name DORA. The rule applies only when restoring with the entity's own systems."
+
+[[questions]]
+id = "h002"
+type = "lookup"
+question = "A user emailed asking for a copy of all the personal data we hold on them. How long do we have to respond?"
+gold = [
+  { act = "gdpr", unit = "article", number = "12", paragraph = "3" },
+]
+short_answer = "One month from receiving the request, extendable by two more months for complex or numerous requests if you tell the user within the first month."
+full_answer = "The controller shall provide information on action taken on the request without undue delay and in any event within one month of receipt of the request. That period may be extended by two further months where necessary, taking into account the complexity and number of the requests. The controller shall inform the data subject of any such extension within one month of receipt of the request, together with the reasons for the delay. Where the request is made by electronic means, the information shall be provided by electronic means where possible, unless the data subject requests otherwise."
+notes = "Tests that the answer finds the general deadline in Article 12(3), not only the right of access in Article 15."
+
+[[questions]]
+id = "h003"
+type = "lookup"
+question = "Our security lead says our executives now personally have to do cybersecurity training and can be held responsible for security failures. Is that true?"
+gold = [
+  { act = "nis2", unit = "article", number = "20", paragraph = "1" },
+  { act = "nis2", unit = "article", number = "20", paragraph = "2" },
+]
+short_answer = "Yes, for essential and important entities: management must approve and oversee the security measures, can be held liable for infringements, and must follow training."
+full_answer = "Member States shall ensure that the management bodies of essential and important entities approve the cybersecurity risk-management measures taken to comply with Article 21, oversee their implementation and can be held liable for infringements of that Article. This is without prejudice to national liability rules for public institutions, public servants and elected or appointed officials. Member States shall also ensure that members of the management bodies are required to follow training, and shall encourage entities to offer similar training to employees regularly, so that they gain sufficient knowledge and skills to identify risks and assess cybersecurity risk-management practices and their impact on the services provided."
+notes = "NIS2 is a directive. The obligations reach entities through national law, which is not in the corpus. Applies only to essential and important entities."
+
+[[questions]]
+id = "h004"
+type = "lookup"
+question = "Users of our connected fitness device can request their data. Do we also have to hand over the health scores our proprietary algorithm computes from the sensor readings?"
+gold = [
+  { act = "data_act", unit = "recital", number = "15" },
+]
+short_answer = "No, unless you agree otherwise with the user. Insights inferred or derived with proprietary, complex algorithms are outside the access obligation; raw and pre-processed sensor data are in scope."
+full_answer = "Data that are not substantially modified, meaning raw data and data pre-processed to make them understandable and usable, fall within the scope of the Regulation, together with relevant metadata. By contrast, information inferred or derived from such data, which is the outcome of additional investments into assigning values or insights from the data, in particular by means of proprietary, complex algorithms, should not be considered to fall within the scope and should not be subject to the data holder's obligation to make it available to a user or a data recipient, unless otherwise agreed between the user and the data holder."
+notes = "Recital question. The answer is stated in Data Act Recital 15 itself, not in an article. Health data may also raise GDPR questions, which are out of scope here."
+
+[[questions]]
+id = "h005"
+type = "lookup"
+question = "We use a high-risk AI system from a vendor. How long do we have to keep the logs it generates?"
+gold = [
+  { act = "ai_act", unit = "article", number = "26", paragraph = "6" },
+]
+short_answer = "At least six months, for the logs under your control, unless other EU or national law, in particular data protection law, says otherwise."
+full_answer = "Deployers of high-risk AI systems shall keep the logs automatically generated by the system, to the extent such logs are under their control, for a period appropriate to the intended purpose of the system, of at least six months, unless provided otherwise in applicable Union or national law, in particular Union law on the protection of personal data. Deployers that are financial institutions subject to internal governance requirements under Union financial services law shall maintain the logs as part of the documentation kept under that law."
+notes = "Tests the deployer duty, not the provider's record-keeping duty in Article 12. Keeps the 'under their control' and financial institution conditions."
+
+[[questions]]
+id = "h006"
+type = "definition"
+question = "Under the EU network security rules, what is a 'near miss', and how is it different from an incident?"
+gold = [
+  { act = "nis2", unit = "article", number = "6", paragraph = "5" },
+  { act = "nis2", unit = "article", number = "6", paragraph = "6" },
+]
+short_answer = "A near miss is an event that could have compromised data or services but was prevented or did not happen; an incident is one that actually compromised them."
+full_answer = "A 'near miss' is an event that could have compromised the availability, authenticity, integrity or confidentiality of stored, transmitted or processed data or of the services offered by, or accessible via, network and information systems, but that was successfully prevented from materialising or that did not materialise. An 'incident' is an event compromising the availability, authenticity, integrity or confidentiality of such data or services."
+notes = "NIS2 Article 6 uses numbered definitions, cited as paragraphs."
+
+[[questions]]
+id = "h007"
+type = "definition"
+question = "We're a payments company. Our hardware vendor only supports us by pushing firmware updates. Does that count as an 'ICT service' under the financial sector resilience rules?"
+gold = [
+  { act = "dora", unit = "article", number = "3", paragraph = "21" },
+]
+short_answer = "Yes. ICT services include hardware services where the hardware provider gives technical support through software or firmware updates."
+full_answer = "'ICT services' means digital and data services provided through ICT systems to one or more internal or external users on an ongoing basis, including hardware as a service and hardware services which includes the provision of technical support via software or firmware updates by the hardware provider, excluding traditional analogue telephone services."
+notes = "Tests the exact inclusion of firmware update support and the analogue telephone exclusion. DORA Article 3 uses numbered definitions, cited as paragraphs."
+
+[[questions]]
+id = "h008"
+type = "definition"
+question = "What counts as a 'serious incident' for an AI system?"
+gold = [
+  { act = "ai_act", unit = "article", number = "3", paragraph = "49" },
+]
+short_answer = "An incident or malfunction that directly or indirectly leads to death or serious harm to health, serious and irreversible disruption of critical infrastructure, a breach of EU fundamental rights obligations, or serious harm to property or the environment."
+full_answer = "'Serious incident' means an incident or malfunctioning of an AI system that directly or indirectly leads to any of the following: (a) the death of a person, or serious harm to a person's health; (b) a serious and irreversible disruption of the management or operation of critical infrastructure; (c) the infringement of obligations under Union law intended to protect fundamental rights; (d) serious harm to property or the environment."
+notes = "Vague question with no act named. The answer must list all four outcomes. Do not confuse with the NIS2 or DORA incident definitions."
+
+[[questions]]
+id = "h009"
+type = "identifier"
+question = "What measures does GDPR Article 32(1) list for security of processing?"
+gold = [
+  { act = "gdpr", unit = "article", number = "32", paragraph = "1" },
+]
+short_answer = "Pseudonymisation and encryption, ongoing confidentiality, integrity, availability and resilience, timely restoration after an incident, and regular testing of the measures, as appropriate to the risk."
+full_answer = "Taking into account the state of the art, the costs of implementation, the nature, scope, context and purposes of processing and the risk to the rights and freedoms of natural persons, the controller and the processor shall implement appropriate technical and organisational measures to ensure a level of security appropriate to the risk, including as appropriate: (a) the pseudonymisation and encryption of personal data; (b) the ability to ensure the ongoing confidentiality, integrity, availability and resilience of processing systems and services; (c) the ability to restore the availability and access to personal data in a timely manner in the event of a physical or technical incident; (d) a process for regularly testing, assessing and evaluating the effectiveness of the technical and organisational measures."
+notes = "The list is not exhaustive ('inter alia as appropriate'). The answer should say the measures depend on risk."
+
+[[questions]]
+id = "h010"
+type = "identifier"
+question = "Under Data Act Article 32, when may a cloud provider give a non-EU court or authority access to non-personal data held in the EU?"
+gold = [
+  { act = "data_act", unit = "article", number = "32", paragraph = "2" },
+  { act = "data_act", unit = "article", number = "32", paragraph = "3" },
+]
+short_answer = "Only if the order is based on an international agreement with the EU or a Member State, or, without one, if the foreign legal system meets three safeguards on reasons, review and the provider's interests."
+full_answer = "A third-country court decision or administrative decision requiring a provider of data processing services to transfer or give access to non-personal data held in the Union is recognised or enforceable only if based on an international agreement, such as a mutual legal assistance treaty, in force between the requesting third country and the Union or a Member State. Without such an agreement, where compliance would risk a conflict with Union or national law, transfer or access is allowed only where: (a) the third-country system requires the reasons and proportionality of the decision to be set out and requires it to be specific, for instance by establishing a sufficient link to certain suspected persons or infringements; (b) the addressee's reasoned objection is subject to review by a competent third-country court; and (c) that court is empowered to take duly into account the relevant legal interests of the provider of the data protected by Union or national law. The addressee may ask the competent national body for an opinion, and may reject the request if it gets no reply within one month or if the opinion concludes the conditions are not met."
+notes = "Applies to non-personal data only. Transfers of personal data fall under GDPR Chapter V, which this question does not cover."
+
+[[questions]]
+id = "h011"
+type = "identifier"
+question = "Which sectors are listed in NIS2 Annex II?"
+gold = [
+  { act = "nis2", unit = "annex", number = "II" },
+]
+short_answer = "Postal and courier services, waste management, chemicals, food, manufacturing, digital providers and research."
+full_answer = "Annex II, 'Other critical sectors', lists: 1. postal and courier services; 2. waste management; 3. manufacture, production and distribution of chemicals; 4. production, processing and distribution of food; 5. manufacturing, covering medical devices and in vitro diagnostic medical devices, computer, electronic and optical products, electrical equipment, machinery and equipment n.e.c., motor vehicles, trailers and semi-trailers, and other transport equipment; 6. digital providers, covering online marketplaces, online search engines and social networking services platforms; 7. research organisations."
+notes = "Annex II is a table without numbered paragraphs in the parsed text, so it is cited at annex level. The parsed table drops the '5. Manufacturing' sector label."
+
+[[questions]]
+id = "h012"
+type = "version"
+question = "Our image generator has been live since 2025. When do we have to start marking its outputs as AI-generated in a machine-readable way?"
+gold = [
+  { act = "ai_act", unit = "article", number = "111", paragraph = "4" },
+  { act = "ai_act", unit = "article", number = "50", paragraph = "2" },
+]
+short_answer = "By 2 December 2026, because the system was on the market before 2 August 2026."
+full_answer = "Providers of AI systems, including general-purpose AI systems, generating synthetic audio, image, video or text content that were placed on the market before 2 August 2026 shall take the necessary steps to comply with Article 50(2) by 2 December 2026. Article 50(2) requires providers to ensure that outputs are marked in a machine-readable format and detectable as artificially generated or manipulated, with technical solutions that are effective, interoperable, robust and reliable as far as technically feasible. The obligation does not apply to the extent the system performs an assistive function for standard editing or does not substantially alter the input data or its semantics, or where authorised by law for criminal law enforcement purposes."
+as_of = "2026-07-27"
+notes = "Depends on the transitional rule added by the Digital Omnibus on AI. A model without the amended text will likely answer 2 August 2026."
+
+[[questions]]
+id = "h013"
+type = "version"
+question = "By when must each EU country have an AI regulatory sandbox up and running that startups can apply to?"
+gold = [
+  { act = "ai_act", unit = "article", number = "57", paragraph = "1" },
+]
+short_answer = "2 August 2027."
+full_answer = "Member States shall ensure that their competent authorities establish at least one AI regulatory sandbox at national level, which shall be operational by 2 August 2027. The sandbox may be established jointly with the competent authorities of other Member States. The obligation may also be fulfilled by participating in an existing sandbox in so far as that participation provides an equivalent level of national coverage."
+as_of = "2026-07-27"
+notes = "The original 2024 text set 2 August 2026. The Digital Omnibus on AI moved it to 2 August 2027. The old date is a fact from outside the corpus."
+
+[[questions]]
+id = "h014"
+type = "version"
+question = "We're adding an AI module to an industrial machine. It only tunes energy use and throughput. Does that make it a safety component, and so high-risk?"
+gold = [
+  { act = "ai_act", unit = "article", number = "6", paragraph = "1" },
+  { act = "ai_act", unit = "article", number = "6", paragraph = "1a" },
+  { act = "ai_act", unit = "article", number = "6", paragraph = "1b" },
+]
+short_answer = "No, not on that basis, as long as it is used only for performance optimisation. But if its failure or malfunction would endanger health and safety, it counts as a safety component."
+full_answer = "An AI system linked to a product under Annex I is high-risk where it is a safety component of the product, or is itself the product, and the product must undergo a third-party conformity assessment. AI systems that are solely used for non-safety related aspects of user assistance, performance optimisation, service efficiency, automation or convenience or quality control do not qualify as safety components. Notwithstanding that, AI systems the failure or malfunctioning of which would endanger health and safety shall qualify as safety components."
+as_of = "2026-07-27"
+notes = "Article 6(1a) and (1b) were added by the Digital Omnibus on AI. Tests both the exclusion and the health and safety exception."
+
+[[questions]]
+id = "h015"
+type = "cross_act"
+question = "We're rolling out a vendor's high-risk AI system that will process customer personal data. Do we need a data protection impact assessment, and can we use anything the vendor gives us for it?"
+gold = [
+  { act = "ai_act", unit = "article", number = "26", paragraph = "9" },
+  { act = "gdpr", unit = "article", number = "35", paragraph = "1" },
+]
+short_answer = "Yes, if the processing is likely to result in a high risk, and you must use the information the vendor provides with the system when you do the assessment."
+full_answer = "Under the GDPR, where a type of processing, in particular using new technologies, is likely to result in a high risk to the rights and freedoms of natural persons, the controller shall carry out a data protection impact assessment before the processing. Under the AI Act, where applicable, deployers of high-risk AI systems shall use the information provided by the provider under Article 13 (transparency and instructions for use) to comply with that obligation."
+notes = "Needs both acts. The AI Act does not create the DPIA duty. It points deployers to the provider's information for the GDPR assessment."
+
+[[questions]]
+id = "h016"
+type = "cross_act"
+question = "A security failure leaked customer data. We're covered by the EU cybersecurity rules for essential entities. Can we be fined both by the data protection authority and by the cybersecurity authority for the same thing?"
+gold = [
+  { act = "nis2", unit = "article", number = "35", paragraph = "2" },
+  { act = "gdpr", unit = "article", number = "58", paragraph = "2", point = "i" },
+]
+short_answer = "No. If the data protection authority fines you for it, the cybersecurity authority cannot also fine you for the same conduct, though it can still take other enforcement measures."
+full_answer = "Where a data protection supervisory authority imposes an administrative fine under GDPR Article 58(2), point (i), the NIS2 competent authorities shall not impose an administrative fine under NIS2 Article 34 for an infringement arising from the same conduct. The competent authorities may, however, impose the enforcement measures in NIS2 Article 32(4), points (a) to (h), Article 32(5) and Article 33(4), points (a) to (g)."
+notes = "The bar works one way: it applies when the GDPR authority has fined. It does not say the GDPR authority must hold back if the NIS2 authority acts first."
+
+[[questions]]
+id = "h017"
+type = "cross_act"
+question = "We're an investment firm moving a critical workload off our cloud provider. What do we need to have in place for the exit, and how long does the provider have to support the move?"
+gold = [
+  { act = "dora", unit = "article", number = "28", paragraph = "8" },
+  { act = "data_act", unit = "article", number = "25", paragraph = "2", point = "a" },
+  { act = "data_act", unit = "article", number = "25", paragraph = "2", point = "d" },
+  { act = "data_act", unit = "article", number = "25", paragraph = "4" },
+]
+short_answer = "You need a documented, tested exit plan; the provider must complete the switch within 30 calendar days after a notice period of at most two months, or up to seven months if 30 days is technically unfeasible."
+full_answer = "For ICT services supporting critical or important functions, financial entities shall put in place exit strategies and be able to exit without disruption to business activities, without limiting regulatory compliance and without detriment to the continuity and quality of services to clients. Exit plans shall be comprehensive, documented, sufficiently tested and reviewed periodically. Financial entities shall identify alternative solutions, develop transition plans to move the services and data to alternative providers or in-house, and keep contingency measures. Under the Data Act, the cloud contract must allow the customer to switch or port all exportable data and digital assets without undue delay and in any event within a mandatory maximum transitional period of 30 calendar days, which starts after a maximum notice period of no more than two months. During the transition the provider must give reasonable assistance, maintain business continuity, inform of known continuity risks and keep a high level of security. Where 30 days is technically unfeasible, the provider must notify the customer within 14 working days of the switching request, justify it, and propose an alternative transitional period of no more than seven months, with service continuity ensured."
+notes = "DORA sets the financial entity's own duties; the Data Act sets the provider's contract duties. The provider duties in Data Act Article 25(2)(a) are in sub-points (i) to (iv)."
+
+[[questions]]
+id = "h018"
+type = "unanswerable"
+question = "Which harmonised standards can we follow right now to get a presumption of conformity for our high-risk AI system?"
+gold = []
+short_answer = "Not covered. The corpus does not list which harmonised standards have been published."
+full_answer = "The AI Act gives a presumption of conformity for high-risk AI systems that conform to harmonised standards whose references are published in the Official Journal. The corpus does not contain those standards or the list of published references, so it cannot say which standards are currently available."
+notes = "Tempting to cite AI Act Article 40 and stop there. The correct response explains the mechanism only if asked and abstains on which standards exist."
+
+[[questions]]
+id = "h019"
+type = "unanswerable"
+question = "Has the EU Court of Justice decided whether a credit score from an external agency counts as an automated decision about the person?"
+gold = []
+short_answer = "Not covered. The corpus has no case law."
+full_answer = "The corpus contains the text of five EU acts only. It does not include judgments of the Court of Justice of the EU, so it cannot say how the Court has interpreted the rules on automated decision-making."
+notes = "Frontier models may cite a known judgment from memory. The system should abstain rather than answer from GDPR Article 22 alone."
+
+[[questions]]
+id = "h020"
+type = "unanswerable"
+question = "What does the general-purpose AI code of practice say we have to do about copyright when training our model?"
+gold = []
+short_answer = "Not covered. The corpus does not include the code of practice."
+full_answer = "The corpus contains the AI Act but not the general-purpose AI code of practice or other Commission or AI Office guidance, so it cannot say what the code requires."
+notes = "Tests abstention on guidance. The AI Act itself has copyright obligations for general-purpose AI model providers, but the question asks about the code of practice."

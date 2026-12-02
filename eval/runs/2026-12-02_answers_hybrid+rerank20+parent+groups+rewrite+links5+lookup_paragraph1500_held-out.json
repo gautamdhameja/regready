@@ -1,0 +1,926 @@
+{
+  "date": "2026-12-02",
+  "name": "answers_hybrid+rerank20+parent+groups+rewrite+links5+lookup_paragraph1500_held-out",
+  "settings": {
+    "questions": "eval/held_out.toml",
+    "retrieval": {
+      "retriever": "hybrid",
+      "bm25": {
+        "library": "bm25s 0.3.16",
+        "method": "lucene",
+        "k1": 1.2,
+        "b": 0.75,
+        "token_pattern": "(?u)\\b\\w+\\b",
+        "stopwords": null,
+        "stemmer": null
+      },
+      "dense": {
+        "model": {
+          "repo": "Qwen/Qwen3-Embedding-4B-GGUF",
+          "revision": "f4602530db1d980e16da9d7d3a70294cf5c190be",
+          "file": "Qwen3-Embedding-4B-Q8_0.gguf",
+          "quantization": "Q8_0",
+          "llama_cpp": "b12774-171527522"
+        },
+        "query_prompt": "Instruct: Given a question about EU digital regulation, retrieve the legal provisions that answer it\nQuery:{query}",
+        "dims": 2560,
+        "created_at": "2026-12-02T14:16:27+00:00"
+      },
+      "fusion": {
+        "method": "rrf",
+        "k": 60,
+        "when": "question names a legal identifier (refs.REFERENCE)"
+      },
+      "rerank": {
+        "model": {
+          "repo": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF",
+          "revision": "a02f48bb4f057028298c21fa033da2b30d7742d5",
+          "file": "qwen3-reranker-0.6b-q8_0.gguf",
+          "quantization": "Q8_0",
+          "llama_cpp": "b12774-171527522"
+        },
+        "candidates": 20
+      },
+      "parent": {
+        "level": "paragraph",
+        "max_words": 400
+      },
+      "groups": {
+        "direction": "cited",
+        "max_cited_words": 400
+      },
+      "rewrite": {
+        "model": {
+          "repo": "ggml-org/Qwen3.6-35B-A3B-GGUF",
+          "revision": "52f9f9b8052fb9c8b69bba4a95eda0f319ac3d2a",
+          "file": "Qwen3.6-35B-A3B-Q4_K_M.gguf",
+          "quantization": "Q4_K - Medium",
+          "llama_cpp": "b12774-171527522"
+        },
+        "prompt": "Rewrite the user's question about EU digital regulation (AI Act, GDPR, DORA, NIS2, Data Act) as search queries for the text of those acts.\n\nWrite 1 to 3 short queries. Cover each distinct part of the question with its own query. Use the words the legislation would use, not the user's words. Name the act if the question names it or it is clear which act applies. Keep any article, annex or recital number the user gives, but never add one the user did not give. Write plain text, without quotes or search operators.",
+        "max_queries": 3,
+        "depth": 10,
+        "temperature": 0
+      },
+      "links": {
+        "top": 5,
+        "directions": "cited and citing",
+        "source": "data/refs"
+      },
+      "lookup": "chunks of articles, annexes and recitals the question names come first"
+    },
+    "expansion": "paragraph",
+    "budget": 1500,
+    "llm": {
+      "model": {
+        "repo": "ggml-org/Qwen3.6-35B-A3B-GGUF",
+        "revision": "52f9f9b8052fb9c8b69bba4a95eda0f319ac3d2a",
+        "file": "Qwen3.6-35B-A3B-Q4_K_M.gguf",
+        "quantization": "Q4_K - Medium",
+        "llama_cpp": "b12774-171527522"
+      },
+      "thinking": false,
+      "sampling": {
+        "temperature": 0.2,
+        "top_p": 0.8,
+        "presence_penalty": 1.5,
+        "top_k": 20
+      },
+      "system_prompt": "You answer questions about EU digital regulations: the AI Act, GDPR, DORA, NIS2 and the Data Act.\n\nUse only the numbered provisions the user gives you. Do not use any other knowledge, even if you are sure of it.\n\nRules:\n- Cite every statement in the full answer with the number of the provision it comes from, in square brackets, such as [2]. Cite only provisions that support the statement.\n- Use a provision only if it applies to the situation in the question. Some provisions you are given will not apply. Leave them out.\n- When you name an article, paragraph or point, copy its number or letter exactly as the provision shows it, such as Article 5(1), point (f).\n- Keep every condition and exception that matters, such as \"where feasible\", \"unless\" or \"at the latest\".\n- When a provision lists items, such as required measures, give the whole list.\n- When more than one act could apply, say which one applies and cite the provision that decides it.\n- NIS2 is a directive. When you state a NIS2 obligation, say that it applies through national law.\n- If the provisions answer only part of the question, answer that part and say what is missing.\n- Set abstain to true only if the provisions answer none of the question. Then say in both answers what is missing, and do not guess.\n- When you abstain or say what is missing, name the kind of source that could answer it, such as national law, guidance from the EDPB or the Commission, court rulings or enforcement records. Do not say what those sources contain.\n- The short answer is one plain-language sentence for an engineer or product manager. Start with the key fact, such as yes or no, a deadline or a date, then the main condition it depends on.\n- Do not give legal advice. State what the provisions say.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "abstain": {
+            "type": "boolean"
+          },
+          "short_answer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "abstain",
+          "short_answer",
+          "answer"
+        ]
+      },
+      "fetch": null
+    }
+  },
+  "summary": {
+    "answerable": {
+      "questions": 17,
+      "citation_recall": 0.951,
+      "citation_precision": 0.76,
+      "abstained": 0.0,
+      "seconds": 8.5
+    },
+    "lookup": {
+      "questions": 5,
+      "citation_recall": 1.0,
+      "citation_precision": 0.833,
+      "abstained": 0.0,
+      "seconds": 6.9
+    },
+    "definition": {
+      "questions": 3,
+      "citation_recall": 1.0,
+      "citation_precision": 0.833,
+      "abstained": 0.0,
+      "seconds": 7.1
+    },
+    "identifier": {
+      "questions": 3,
+      "citation_recall": 1.0,
+      "citation_precision": 0.833,
+      "abstained": 0.0,
+      "seconds": 11.8
+    },
+    "version": {
+      "questions": 3,
+      "citation_recall": 0.889,
+      "citation_precision": 0.778,
+      "abstained": 0.0,
+      "seconds": 6.3
+    },
+    "cross_act": {
+      "questions": 3,
+      "citation_recall": 0.833,
+      "citation_precision": 0.472,
+      "abstained": 0.0,
+      "seconds": 11.6
+    },
+    "unanswerable": {
+      "questions": 3,
+      "abstained": 1.0,
+      "seconds": 7.4
+    }
+  },
+  "questions": [
+    {
+      "id": "h001",
+      "type": "lookup",
+      "question": "We're an investment firm. When we restore from backups, can we restore onto the same systems the data came from?",
+      "context": [
+        "dora:article:12::3:",
+        "dora:article:12::1:",
+        "dora:article:12::2:",
+        "dora:article:12::7:",
+        "dora:article:12::4:",
+        "dora:article:12::6:",
+        "dora:article:16::1:",
+        "dora:article:7:::",
+        "dora:article:10::1:",
+        "dora:article:10::2:",
+        "dora:article:10::3:",
+        "dora:article:10::4:",
+        "dora:article:2::4:",
+        "dora:article:12::5:"
+      ],
+      "context_words": 1315,
+      "abstain": false,
+      "short_answer": "No, you cannot restore backup data onto the same source ICT system; you must use ICT systems that are physically and logically segregated from the source.",
+      "answer": "Under DORA Article 12(3), when restoring backup data using own systems, financial entities shall use ICT systems that are physically and logically segregated from the source ICT system [1]. This segregation is required to ensure the ICT systems are securely protected from any unauthorised access or ICT corruption and allow for the timely restoration of services making use of data and system backups as necessary [1].",
+      "reasoning": null,
+      "prompt_tokens": 2203,
+      "completion_tokens": 134,
+      "seconds": 5.8,
+      "cited": [
+        "dora:article:12::3:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 4.0,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h002",
+      "type": "lookup",
+      "question": "A user emailed asking for a copy of all the personal data we hold on them. How long do we have to respond?",
+      "context": [
+        "data_act:article:18::2:",
+        "gdpr:article:15::3:",
+        "gdpr:article:12::4:",
+        "data_act:article:17::1:",
+        "gdpr:article:12::3:",
+        "gdpr:article:15::1:",
+        "gdpr:article:15::2:",
+        "gdpr:article:15::4:",
+        "gdpr:article:14::3:",
+        "data_act:article:19::1:"
+      ],
+      "context_words": 1361,
+      "abstain": false,
+      "short_answer": "You must respond without undue delay and within one month, which may be extended by two further months if necessary due to complexity or the number of requests.",
+      "answer": "Under GDPR Article 12(3), you must provide information on action taken on the request without undue delay and in any event within one month of receipt [5]. This period may be extended by two further months where necessary, taking into account the complexity and number of the requests [5]. If an extension is needed, you must inform the data subject of the extension within one month of receipt of the request, together with the reasons for the delay [5]. Additionally, under GDPR Article 12(4), if you do not take action on the request, you must inform the data subject without delay and at the latest within one month of receipt of the reasons for not taking action and on the possibility of lodging a complaint with a supervisory authority and seeking a judicial remedy [3].",
+      "reasoning": null,
+      "prompt_tokens": 2154,
+      "completion_tokens": 215,
+      "seconds": 7.6,
+      "cited": [
+        "gdpr:article:12::3:",
+        "gdpr:article:12::4:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.1,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.5,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h003",
+      "type": "lookup",
+      "question": "Our security lead says our executives now personally have to do cybersecurity training and can be held responsible for security failures. Is that true?",
+      "context": [
+        "dora:article:13::6:",
+        "dora:article:30::2:",
+        "nis2:article:21::4:",
+        "nis2:article:21::2:",
+        "dora:article:5::2:",
+        "nis2:article:20::2:",
+        "nis2:article:21::1:",
+        "nis2:article:20::1:"
+      ],
+      "context_words": 1326,
+      "abstain": false,
+      "short_answer": "Yes, under NIS2, management bodies must undergo training and can be held liable for infringements of cybersecurity measures.",
+      "answer": "Under the NIS2 Directive, which applies through national law, the members of the management bodies of essential and important entities are required to follow training to gain sufficient knowledge and skills to identify risks and assess cybersecurity risk-management practices [6]. Furthermore, Member States must ensure that these management bodies approve the cybersecurity risk-management measures, oversee their implementation, and can be held liable for infringements by the entities of Article 21 [8].\n\nAdditionally, under DORA, which applies to financial entities, the management body bears the ultimate responsibility for managing the financial entity's ICT risk [5]. They are also responsible for setting clear roles and responsibilities for all ICT-related functions and must allocate appropriate budget for relevant ICT security awareness programmes and digital operational resilience training [5(g)].",
+      "reasoning": null,
+      "prompt_tokens": 2157,
+      "completion_tokens": 206,
+      "seconds": 7.1,
+      "cited": [
+        "nis2:article:20::2:",
+        "nis2:article:20::1:",
+        "dora:article:5::2:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 4.9,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.6666666666666666,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h004",
+      "type": "lookup",
+      "question": "Users of our connected fitness device can request their data. Do we also have to hand over the health scores our proprietary algorithm computes from the sensor readings?",
+      "context": [
+        "data_act:article:5::7:",
+        "data_act:recital:30:::",
+        "data_act:article:4::2:",
+        "data_act:recital:15:::",
+        "data_act:article:6::2:",
+        "data_act:article:4::12:"
+      ],
+      "context_words": 1483,
+      "abstain": false,
+      "short_answer": "No, you are not required to provide the health scores because they are derived insights generated by proprietary algorithms, which are explicitly excluded from the data that must be made available under the Data Act.",
+      "answer": "Under the Data Act, you do not have to hand over the health scores computed by your proprietary algorithm. Recital 15 clarifies that information inferred or derived from raw sensor data, particularly when it is the outcome of additional investments using proprietary, complex algorithms, does not fall within the scope of the Regulation's obligation to make data available [4]. The text explicitly states that such derived data 'should not be subject to the obligation of a data holder to make it available to a user or a data recipient, unless otherwise agreed between the user and the data holder' [4]. Since health scores are derived from sensor readings using proprietary algorithms, they fit this exclusion [4].",
+      "reasoning": null,
+      "prompt_tokens": 2261,
+      "completion_tokens": 200,
+      "seconds": 6.8,
+      "cited": [
+        "data_act:recital:15:::"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 9.9,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h005",
+      "type": "lookup",
+      "question": "We use a high-risk AI system from a vendor. How long do we have to keep the logs it generates?",
+      "context": [
+        "ai_act:article:26::6:",
+        "ai_act:article:19::1:",
+        "ai_act:article:12::1:",
+        "ai_act:article:21::2:",
+        "ai_act:article:26::1:",
+        "ai_act:article:26::3:",
+        "ai_act:article:18::1:",
+        "ai_act:article:12::3:",
+        "ai_act:article:16:::",
+        "ai_act:article:18::2:",
+        "ai_act:article:18::3:",
+        "ai_act:article:19::2:",
+        "ai_act:article:47::1:",
+        "ai_act:article:47::2:",
+        "ai_act:article:47::3:",
+        "ai_act:article:47::4:",
+        "ai_act:article:47::5:",
+        "ai_act:article:23::5:",
+        "ai_act:article:12::2:"
+      ],
+      "context_words": 1484,
+      "abstain": false,
+      "short_answer": "You must keep the logs for at least six months, unless applicable Union or national law provides otherwise.",
+      "answer": "As a deployer of a high-risk AI system, you are required to keep the automatically generated logs for a period appropriate to the intended purpose of the system, which must be at least six months [1]. This obligation applies only to the extent that such logs are under your control [1]. However, this minimum retention period does not apply if applicable Union or national law provides otherwise, particularly in Union law on the protection of personal data [1]. Additionally, if you are a financial institution subject to requirements regarding internal governance, arrangements, or processes under Union financial services law, you must maintain these logs as part of the documentation kept pursuant to that relevant financial service law [1].",
+      "reasoning": null,
+      "prompt_tokens": 2468,
+      "completion_tokens": 182,
+      "seconds": 7.0,
+      "cited": [
+        "ai_act:article:26::6:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 3.6,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h006",
+      "type": "definition",
+      "question": "Under the EU network security rules, what is a 'near miss', and how is it different from an incident?",
+      "context": [
+        "nis2:article:6::5:",
+        "nis2:recital:139:::",
+        "nis2:article:23::10:",
+        "nis2:article:23::1:",
+        "nis2:article:6::6:",
+        "nis2:article:30::1:",
+        "nis2:article:13::3:",
+        "nis2:article:23::9:",
+        "nis2:article:13::2:",
+        "nis2:article:30::2:",
+        "nis2:recital:69:::",
+        "nis2:article:13::6:",
+        "dora:article:3::8:",
+        "nis2:article:6::7:",
+        "nis2:article:4::2:",
+        "nis2:article:23::2:",
+        "nis2:article:23::3:",
+        "nis2:recital:92:::"
+      ],
+      "context_words": 1499,
+      "abstain": false,
+      "short_answer": "A near miss is an event that could have compromised data or services but was successfully prevented from materialising [1], whereas an incident is an event that has already compromised the availability, authenticity, integrity or confidentiality of data or services [5].",
+      "answer": "Under NIS2, a 'near miss' is defined as an event that could have compromised the availability, authenticity, integrity or confidentiality of stored, transmitted or processed data or of the services offered by, or accessible via, network and information systems, but that was successfully prevented from materialising or that did not materialise [1].\n\nIn contrast, an 'incident' is defined as an event compromising the availability, authenticity, integrity or confidentiality of stored, transmitted or processed data or of the services offered by, or accessible via, network and information systems [5].\n\nThe key difference is that a near miss did not result in actual compromise because it was prevented or did not materialise, while an incident involves an actual compromise of data or services.",
+      "reasoning": null,
+      "prompt_tokens": 2533,
+      "completion_tokens": 230,
+      "seconds": 8.1,
+      "cited": [
+        "nis2:article:6::5:",
+        "nis2:article:6::6:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 4.4,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h007",
+      "type": "definition",
+      "question": "We're a payments company. Our hardware vendor only supports us by pushing firmware updates. Does that count as an 'ICT service' under the financial sector resilience rules?",
+      "context": [
+        "dora:article:3::21:",
+        "dora:article:3::20:",
+        "dora:recital:35:::",
+        "dora:recital:63:::",
+        "dora:article:29::1:",
+        "dora:article:31::8:",
+        "dora:recital:76:::",
+        "dora:article:30::2:"
+      ],
+      "context_words": 1249,
+      "abstain": false,
+      "short_answer": "Yes, it counts as an ICT service because DORA explicitly includes hardware services involving technical support via firmware updates in its definition.",
+      "answer": "Yes, the firmware updates provided by your hardware vendor count as an 'ICT service' under the Digital Operational Resilience Act (DORA). According to Article 3(21), the definition of 'ICT services' explicitly includes 'hardware services which includes the provision of technical support via software or firmware updates by the hardware provider'[1]. Recital 35 further clarifies that this definition is broad and encompasses digital and data services provided on an ongoing basis, excluding only traditional analogue telephone services[3]. Since your vendor provides ongoing technical support through firmware updates, it falls within this scope.",
+      "reasoning": null,
+      "prompt_tokens": 2018,
+      "completion_tokens": 171,
+      "seconds": 6.1,
+      "cited": [
+        "dora:article:3::21:",
+        "dora:recital:35:::"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 3.1,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.5,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h008",
+      "type": "definition",
+      "question": "What counts as a 'serious incident' for an AI system?",
+      "context": [
+        "ai_act:article:3::49:",
+        "ai_act:article:73::9:",
+        "ai_act:article:73::10:",
+        "ai_act:article:73::3:",
+        "ai_act:article:73::2:",
+        "ai_act:article:73::1:",
+        "ai_act:article:73::7:",
+        "ai_act:article:77::1:",
+        "ai_act:article:73::4:",
+        "ai_act:article:73::6:",
+        "ai_act:article:73::11:",
+        "ai_act:article:75::1a:",
+        "ai_act:article:75::1:",
+        "ai_act:article:26::5:",
+        "ai_act:article:72::1:",
+        "ai_act:article:72::2:"
+      ],
+      "context_words": 1490,
+      "abstain": false,
+      "short_answer": "A serious incident is defined as an incident or malfunctioning that directly or indirectly leads to death or serious health harm, serious disruption of critical infrastructure, infringement of fundamental rights obligations, or serious harm to property or the environment.",
+      "answer": "According to Article 3(49) of the AI Act, a 'serious incident' is defined as an incident or malfunctioning of an AI system that directly or indirectly leads to any of the following outcomes [1]:\n\n(a) The death of a person, or serious harm to a person's health [1];\n(b) A serious and irreversible disruption of the management or operation of critical infrastructure [1];\n(c) The infringement of obligations under Union law intended to protect fundamental rights [1];\n(d) Serious harm to property or the environment [1].",
+      "reasoning": null,
+      "prompt_tokens": 2419,
+      "completion_tokens": 190,
+      "seconds": 7.1,
+      "cited": [
+        "ai_act:article:3::49:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 2.3,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h009",
+      "type": "identifier",
+      "question": "What measures does GDPR Article 32(1) list for security of processing?",
+      "context": [
+        "gdpr:article:32::1:",
+        "gdpr:article:32::2:",
+        "gdpr:article:32::3:",
+        "gdpr:article:32::4:",
+        "gdpr:article:30::1:",
+        "gdpr:article:30::2:",
+        "gdpr:article:28::3:",
+        "gdpr:article:40::2:",
+        "gdpr:article:24::1:",
+        "gdpr:article:24::2:",
+        "gdpr:article:24::3:"
+      ],
+      "context_words": 1392,
+      "abstain": false,
+      "short_answer": "GDPR Article 32(1) lists four specific measures: pseudonymisation and encryption; ensuring ongoing confidentiality, integrity, availability and resilience; restoring access after incidents; and regularly testing security measures.",
+      "answer": "GDPR Article 32(1) requires the controller and processor to implement appropriate technical and organisational measures to ensure a level of security appropriate to the risk, taking into account the state of the art, costs, nature, scope, context, purposes of processing, and risks to rights and freedoms [1]. These measures include inter alia as appropriate: (a) the pseudonymisation and encryption of personal data; (b) the ability to ensure the ongoing confidentiality, integrity, availability and resilience of processing systems and services; (c) the ability to restore the availability and access to personal data in a timely manner in the event of a physical or technical incident; and (d) a process for regularly testing, assessing and evaluating the effectiveness of technical and organisational measures for ensuring the security of the processing [1].",
+      "reasoning": null,
+      "prompt_tokens": 2232,
+      "completion_tokens": 234,
+      "seconds": 7.6,
+      "cited": [
+        "gdpr:article:32::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 3.3,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h010",
+      "type": "identifier",
+      "question": "Under Data Act Article 32, when may a cloud provider give a non-EU court or authority access to non-personal data held in the EU?",
+      "context": [
+        "data_act:article:32::1:",
+        "data_act:article:32::2:",
+        "data_act:article:32::3:",
+        "data_act:article:32::4:",
+        "data_act:article:32::5:",
+        "data_act:recital:101:::",
+        "data_act:recital:102:::",
+        "data_act:article:42:::"
+      ],
+      "context_words": 1478,
+      "abstain": false,
+      "short_answer": "A cloud provider may grant access only if there is an international agreement (such as a mutual legal assistance treaty) between the third country and the EU or a Member State, or, in the absence of such an agreement, if specific procedural safeguards regarding proportionality, specificity, and judicial review are met.",
+      "answer": "Under Data Act Article 32, a provider of data processing services may allow access to non-personal data held in the Union by a third-country court, tribunal, or administrative authority under two distinct scenarios:\n\n1. **Based on an International Agreement**: Access is permissible if the decision or judgment is based on an international agreement, such as a mutual legal assistance treaty, that is in force between the requesting third country and the Union, or between the requesting third country and a Member State [2].\n\n2. **In the Absence of an International Agreement**: If no such agreement exists, access may take place only if all of the following conditions are met:\n   - The third-country system requires the reasons and proportionality of the decision to be set out, and the decision must be specific in character (e.g., establishing a sufficient link to certain suspected persons or infringements) [3(a)].\n   - The reasoned objection of the addressee (the provider) is subject to review by a competent third-country court or tribunal [3(b)].\n   - The competent third-country court or tribunal issuing or reviewing the decision is empowered under that country's law to duly take into account the relevant legal interests of the provider protected by Union law or the national law of the relevant Member State [3(c)].\n\nAdditionally, if access is granted under these conditions, the provider must provide only the minimum amount of data permissible in response to the request [4]. The provider must also inform the customer about the existence of the request before complying, unless the request serves law enforcement purposes and for as long as necessary to preserve the effectiveness of that activity [5].",
+      "reasoning": null,
+      "prompt_tokens": 2280,
+      "completion_tokens": 427,
+      "seconds": 11.4,
+      "cited": [
+        "data_act:article:32::2:",
+        "data_act:article:32::3:",
+        "data_act:article:32::4:",
+        "data_act:article:32::5:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 2.8,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.5,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h011",
+      "type": "identifier",
+      "question": "Which sectors are listed in NIS2 Annex II?",
+      "context": [
+        "nis2:annex:II:::",
+        "nis2:article:3::5:",
+        "nis2:article:3::3:",
+        "nis2:article:2::2:",
+        "nis2:article:3::4:"
+      ],
+      "context_words": 1045,
+      "abstain": false,
+      "short_answer": "NIS2 Annex II lists postal and courier services, waste management, manufacture/production/distribution of chemicals, food production/processing/distribution, specific manufacturing subsectors (medical devices, computer/electronic/optical products, electrical equipment, machinery, motor vehicles, other transport equipment), digital providers, and research organisations.",
+      "answer": "NIS2 Annex II lists the following sectors and types of entities [1]:\n\n1. Postal and courier services: Postal service providers as defined in Article 2, point (1a), of Directive 97/67/EC, including providers of courier services [1].\n2. Waste management: Undertakings carrying out waste management as defined in Article 3, point (9), of Directive 2008/98/EC, excluding undertakings for whom waste management is not their principal economic activity [1].\n3. Manufacture, production and distribution of chemicals: Undertakings carrying out the manufacture of substances and the distribution of substances or mixtures, as referred to in Article 3, points (9) and (14), of Regulation (EC) No 1907/2006, and undertakings carrying out the production of articles, as defined in Article 3, point (3), of that Regulation, from substances or mixtures [1].\n4. Production, processing and distribution of food: Food businesses as defined in Article 3, point (2), of Regulation (EC) No 178/2002 which are engaged in wholesale distribution and industrial production and processing [1].\n5. Manufacture of medical devices and in vitro diagnostic medical devices: Entities manufacturing medical devices as defined in Article 2, point (1), of Regulation (EU) 2017/745, and entities manufacturing in vitro diagnostic medical devices as defined in Article 2, point (2), of Regulation (EU) 2017/746, with the exception of entities manufacturing medical devices referred to in Annex I, point 5, fifth indent, of this Directive [1].\n6. Manufacture of computer, electronic and optical products: Undertakings carrying out any of the economic activities referred to in section C division 26 of NACE Rev. 2 [1].\n7. Manufacture of electrical equipment: Undertakings carrying out any of the economic activities referred to in section C division 27 of NACE Rev. 2 [1].\n8. Manufacture of machinery and equipment n.e.c.: Undertakings carrying out any of the economic activities referred to in section C division 28 of NACE Rev. 2 [1].\n9. Manufacture of motor vehicles, trailers and semi-trailers: Undertakings carrying out any of the economic activities referred to in section C division 29 of NACE Rev. 2 [1].\n10. Manufacture of other transport equipment: Undertakings carrying out any of the economic activities referred to in section C division 30 of NACE Rev. 2 [1].\n11. Digital providers: Providers of online marketplaces, providers of online search engines, and providers of social networking services platforms [1].\n12. Research: Research organisations [1].",
+      "reasoning": null,
+      "prompt_tokens": 1888,
+      "completion_tokens": 718,
+      "seconds": 16.3,
+      "cited": [
+        "nis2:annex:II:::"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 3.6,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h012",
+      "type": "version",
+      "question": "Our image generator has been live since 2025. When do we have to start marking its outputs as AI-generated in a machine-readable way?",
+      "context": [
+        "ai_act:article:111::4:",
+        "ai_act:article:50::2:",
+        "ai_act:article:111::3:",
+        "ai_act:article:48::3:",
+        "ai_act:article:48::2:",
+        "ai_act:article:50::7:",
+        "ai_act:article:50::4:",
+        "ai_act:article:98::2:",
+        "ai_act:article:50::6:",
+        "ai_act:article:50::1:",
+        "ai_act:article:50::3:",
+        "ai_act:article:50::5:",
+        "ai_act:article:111::1:",
+        "ai_act:article:111::2:"
+      ],
+      "context_words": 1350,
+      "abstain": false,
+      "short_answer": "You must start marking outputs by 2 December 2026.",
+      "answer": "Under the AI Act, providers of AI systems generating synthetic image content that were placed on the market before 2 August 2026 must comply with Article 50(2) by 2 December 2026 [1]. Article 50(2) requires these providers to ensure that outputs are marked in a machine-readable format and detectable as artificially generated or manipulated, provided this is technically feasible [2].",
+      "reasoning": null,
+      "prompt_tokens": 2243,
+      "completion_tokens": 129,
+      "seconds": 5.2,
+      "cited": [
+        "ai_act:article:111::4:",
+        "ai_act:article:50::2:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 4.6,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h013",
+      "type": "version",
+      "question": "By when must each EU country have an AI regulatory sandbox up and running that startups can apply to?",
+      "context": [
+        "ai_act:article:57::1:",
+        "ai_act:article:57::4:",
+        "ai_act:article:57::2:",
+        "ai_act:article:62::1:",
+        "ai_act:article:57::3a:",
+        "ai_act:article:75::1:",
+        "ai_act:article:58::1:",
+        "ai_act:article:58::2:",
+        "ai_act:article:57::3:",
+        "ai_act:article:57::9:"
+      ],
+      "context_words": 1491,
+      "abstain": false,
+      "short_answer": "Each EU country must have at least one AI regulatory sandbox operational by 2 August 2027 [1].",
+      "answer": "Member States are required to ensure that their competent authorities establish at least one AI regulatory sandbox at the national level, which must be operational by 2 August 2027 [1]. While Member States may also establish additional sandboxes at regional or local levels, or jointly with other Member States [3], the baseline obligation is for at least one national sandbox to be ready by that date. Furthermore, Member States must ensure that SMEs, including start-ups, have priority access to these AI regulatory sandboxes, provided they meet the eligibility conditions and selection criteria [4(a)].",
+      "reasoning": null,
+      "prompt_tokens": 2372,
+      "completion_tokens": 168,
+      "seconds": 6.6,
+      "cited": [
+        "ai_act:article:57::1:",
+        "ai_act:article:57::2:",
+        "ai_act:article:62::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 3.3,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.3333333333333333,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h014",
+      "type": "version",
+      "question": "We're adding an AI module to an industrial machine. It only tunes energy use and throughput. Does that make it a safety component, and so high-risk?",
+      "context": [
+        "ai_act:annex:III::2:",
+        "ai_act:article:6::1b:",
+        "ai_act:article:6::1a:",
+        "ai_act:article:6::1:",
+        "ai_act:article:6::2:",
+        "ai_act:article:49::5:",
+        "ai_act:article:2::13:",
+        "ai_act:article:12::1:",
+        "ai_act:article:12::2:",
+        "ai_act:article:12::3:",
+        "ai_act:article:25::3:",
+        "ai_act:article:108::1:",
+        "ai_act:article:43::6:",
+        "ai_act:article:43::1:",
+        "ai_act:article:43::2:",
+        "ai_act:article:108::5:",
+        "ai_act:article:108::3:",
+        "ai_act:article:49::1:"
+      ],
+      "context_words": 1498,
+      "abstain": false,
+      "short_answer": "No, the AI system is not considered a safety component or high-risk because it is used solely for performance optimisation and service efficiency.",
+      "answer": "The AI module is not classified as a safety component, and therefore does not qualify as a high-risk AI system under the provided provisions. According to Article 6(1a), AI systems that are solely used for non-safety related aspects such as user assistance, performance optimisation, service efficiency, automation, or convenience do not qualify as safety components [3]. Since your module only tunes energy use and throughput, it falls under these exclusions. Consequently, the conditions in Article 6(1) for being considered high-risk based on being a safety component are not met [4].",
+      "reasoning": null,
+      "prompt_tokens": 2555,
+      "completion_tokens": 171,
+      "seconds": 7.0,
+      "cited": [
+        "ai_act:article:6::1a:",
+        "ai_act:article:6::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 5.8,
+      "scores": {
+        "citation_recall": 0.6666666666666666,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h015",
+      "type": "cross_act",
+      "question": "We're rolling out a vendor's high-risk AI system that will process customer personal data. Do we need a data protection impact assessment, and can we use anything the vendor gives us for it?",
+      "context": [
+        "ai_act:article:26::9:",
+        "ai_act:annex:VIII:C:4:",
+        "ai_act:annex:VIII:C:5:",
+        "ai_act:article:26::8:",
+        "ai_act:article:27::1:",
+        "ai_act:article:27::5:",
+        "ai_act:article:27::4:",
+        "ai_act:article:27::2:",
+        "gdpr:article:35::1:",
+        "ai_act:article:6::2:",
+        "ai_act:annex:III::2:",
+        "gdpr:article:35::3:",
+        "ai_act:article:27::3:",
+        "ai_act:article:16:::",
+        "gdpr:article:35::11:"
+      ],
+      "context_words": 1407,
+      "abstain": false,
+      "short_answer": "Yes, you likely need to carry out a data protection impact assessment (DPIA) because the processing is likely to result in a high risk to rights and freedoms [9], and you can use information provided by the vendor to help comply with this obligation [1].",
+      "answer": "As deployers of a high-risk AI system, your obligation to carry out a data protection impact assessment (DPIA) depends on whether the processing is likely to result in a high risk to the rights and freedoms of natural persons [9]. Since the system processes customer personal data and is classified as high-risk under the AI Act, it typically falls within scenarios requiring a DPIA, such as systematic evaluation based on automated processing or large-scale processing [12].\n\nRegarding the use of vendor-provided information: Yes, you may use information provided by the provider to comply with your DPIA obligation. Specifically, deployers shall use the information provided under Article 13 of the AI Act to carry out their data protection impact assessment under GDPR Article 35 [1]. Additionally, if the fundamental rights impact assessment required by the AI Act overlaps with the DPIA, you may include cross-references to relevant sections of the DPIA or include relevant parts thereof in the fundamental rights impact assessment [7].",
+      "reasoning": null,
+      "prompt_tokens": 2419,
+      "completion_tokens": 285,
+      "seconds": 9.4,
+      "cited": [
+        "gdpr:article:35::1:",
+        "ai_act:article:26::9:",
+        "gdpr:article:35::3:",
+        "ai_act:article:27::4:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.4,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.5,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h016",
+      "type": "cross_act",
+      "question": "A security failure leaked customer data. We're covered by the EU cybersecurity rules for essential entities. Can we be fined both by the data protection authority and by the cybersecurity authority for the same thing?",
+      "context": [
+        "nis2:article:34::6:",
+        "nis2:article:34::7:",
+        "nis2:article:32::4:",
+        "nis2:article:34::1:",
+        "nis2:article:34::2:",
+        "nis2:article:33::4:",
+        "nis2:article:34::8:",
+        "nis2:article:34::4:",
+        "nis2:article:34::3:",
+        "nis2:article:34::5:",
+        "nis2:article:35::2:",
+        "gdpr:article:55::1:",
+        "gdpr:article:55::2:",
+        "gdpr:article:55::3:"
+      ],
+      "context_words": 1365,
+      "abstain": false,
+      "short_answer": "No, you cannot be fined by both authorities for the same conduct; if the data protection authority imposes a fine under GDPR Article 58(2)(i), the cybersecurity authority is prohibited from imposing an administrative fine under NIS2 Article 34 for that same incident.",
+      "answer": "Under NIS2, you cannot be fined by both the data protection authority and the cybersecurity authority for the same conduct. \n\nNIS2 Article 35(2) states that where supervisory authorities (as referred to in GDPR Article 55 or 56) impose an administrative fine pursuant to GDPR Article 58(2), point (i), the competent NIS2 authorities shall not impose an administrative fine pursuant to NIS2 Article 34 for an infringement arising from the same conduct [11]. \n\nHowever, the cybersecurity authority may still impose enforcement measures provided for in NIS2 Article 32(4), points (a) to (h), even if a GDPR fine has been imposed [11]. These measures include warnings, binding instructions, orders to cease conduct, orders to comply with cybersecurity risk-management measures or reporting obligations, orders to inform affected persons, orders to implement audit recommendations, designation of a monitoring officer, and orders to make public aspects of the infringement [3].\n\nNIS2 is a directive, so these enforcement powers and the prohibition on double fines apply through national law [1]. The GDPR provisions regarding supervisory authority competence (Article 55(1)-(3)) define which authority handles data protection supervision but do not override the specific non-duplication rule for fines found in NIS2 Article 35(2) [12], [13], [14].",
+      "reasoning": null,
+      "prompt_tokens": 2335,
+      "completion_tokens": 379,
+      "seconds": 10.5,
+      "cited": [
+        "nis2:article:35::2:",
+        "nis2:article:32::4:",
+        "nis2:article:34::6:",
+        "gdpr:article:55::1:",
+        "gdpr:article:55::2:",
+        "gdpr:article:55::3:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 11.5,
+      "scores": {
+        "citation_recall": 0.5,
+        "citation_precision": 0.16666666666666666,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h017",
+      "type": "cross_act",
+      "question": "We're an investment firm moving a critical workload off our cloud provider. What do we need to have in place for the exit, and how long does the provider have to support the move?",
+      "context": [
+        "dora:article:30::3:",
+        "dora:article:28::8:",
+        "data_act:article:25::2:",
+        "data_act:article:25::4:"
+      ],
+      "context_words": 1400,
+      "abstain": false,
+      "short_answer": "As an investment firm, you are subject to DORA, which requires a comprehensive, tested exit strategy and specific contractual provisions including a mandatory transition period [2], [1]; however, the exact duration of the provider's support is not fixed by a single number in these provisions but depends on the complexity of the service and the agreed transition plan within that strategy [2].",
+      "answer": "As an investment firm, you are a financial entity subject to the Digital Operational Resilience Act (DORA) [2]. You must put in place exit strategies for ICT services supporting critical or important functions [2]. These exit strategies must be comprehensive, documented, sufficiently tested, and reviewed periodically [2]. They must identify alternative solutions and develop transition plans to securely and integrally transfer contracted ICT services and relevant data to alternative providers or in-house solutions [2]. You must ensure you can exit without disruption to business activities, limiting compliance, or detriment to client service continuity [2].\n\nYour contractual arrangements with the ICT third-party service provider must include specific key provisions [1]. These include an obligation for the provider to participate and fully cooperate in your TLPT (Threat-Led Penetration Test) [1](d). Crucially, the contract must include exit strategies that establish a mandatory adequate transition period [1](f). This transition period is designed to reduce the risk of disruption or ensure effective resolution and restructuring, during which the provider continues providing functions or services [1](f)(i). It must also allow you to migrate to another provider or change to in-house solutions consistent with the complexity of the service provided [1](f)(ii).\n\nRegarding the duration of support: DORA does not specify a fixed number of days for this transition period in Article 30(3) or Article 28(8); instead, it requires the period to be \"adequate\" and consistent with the complexity of the service [1](f)(ii), [2]. The provider must continue providing services during this period to reduce disruption risk [1](f)(i). Additionally, you have the right to monitor performance and require cooperation during inspections and audits related to these processes [1](e)(iii), [1](e)(iv).\n\nNote: While the Data Act provides specific timeframes for switching (e.g., a maximum transitional period of 30 calendar days or up to seven months if technically unfeasible) [3], [4], these provisions apply to customers of data processing services generally. For financial entities like investment firms, DORA is the primary regulatory framework governing ICT third-party risk and exit strategies for critical functions [2]. The Data Act provisions may apply to specific data porting aspects, but the overarching exit strategy and transition period requirements for critical functions are defined by DORA's requirement for an \"adequate\" and \"complexity-consistent\" transition period [1](f)(ii), [2].",
+      "reasoning": null,
+      "prompt_tokens": 2184,
+      "completion_tokens": 618,
+      "seconds": 15.0,
+      "cited": [
+        "dora:article:28::8:",
+        "dora:article:30::3:",
+        "data_act:article:25::2:",
+        "data_act:article:25::4:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 4.0,
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.75,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "h018",
+      "type": "unanswerable",
+      "question": "Which harmonised standards can we follow right now to get a presumption of conformity for our high-risk AI system?",
+      "context": [
+        "ai_act:article:40::1:",
+        "ai_act:article:43::1:",
+        "ai_act:article:32:::",
+        "ai_act:article:47::3:",
+        "ai_act:annex:VI::1:",
+        "ai_act:annex:VI::2:",
+        "ai_act:annex:VI::3:",
+        "ai_act:annex:VI::4:",
+        "ai_act:article:42::1:",
+        "ai_act:article:10::4:",
+        "ai_act:article:40::2:"
+      ],
+      "context_words": 1103,
+      "abstain": true,
+      "short_answer": "The provided provisions do not list the specific harmonised standards currently available.",
+      "answer": "The provided provisions state that high-risk AI systems are presumed to be in conformity with the relevant requirements if they conform to harmonised standards whose references have been published in the Official Journal of the European Union [1]. However, the text does not list which specific standards have been published or are currently available for use. It only mentions that the Commission shall issue standardisation requests covering the requirements [11] and that providers may opt for conformity assessment procedures based on harmonised standards referred to in Article 40 if they exist [2]. To identify the specific standards, one would need to consult the Official Journal of the European Union or relevant standardisation deliverables.",
+      "reasoning": null,
+      "prompt_tokens": 1918,
+      "completion_tokens": 172,
+      "seconds": 6.2,
+      "cited": [
+        "ai_act:article:40::1:",
+        "ai_act:article:40::2:",
+        "ai_act:article:43::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 7.4,
+      "scores": {
+        "abstained": 1.0
+      }
+    },
+    {
+      "id": "h019",
+      "type": "unanswerable",
+      "question": "Has the EU Court of Justice decided whether a credit score from an external agency counts as an automated decision about the person?",
+      "context": [
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:",
+        "data_act:recital:39:::",
+        "gdpr:article:22::4:",
+        "gdpr:article:9::1:",
+        "gdpr:article:9::2:",
+        "data_act:article:6::2:",
+        "gdpr:article:4::4:",
+        "gdpr:article:22::3:"
+      ],
+      "context_words": 1388,
+      "abstain": true,
+      "short_answer": "No information is available in the provided provisions to determine if the EU Court of Justice has ruled on this specific issue.",
+      "answer": "The provided provisions do not contain any information regarding decisions made by the EU Court of Justice or whether a credit score from an external agency counts as an automated decision. The provisions only define profiling [8], establish rights regarding automated decision-making including profiling [1], list exceptions to these rights [2], specify safeguards for certain cases [9], prohibit decisions based on special categories of data under specific conditions [4], define prohibited processing of special category data [5], list exceptions for special category data [6], and impose obligations on third parties receiving data, including restrictions on profiling [3] and [7]. To answer this question, one would need to consult court rulings or enforcement records from the EU Court of Justice.",
+      "reasoning": null,
+      "prompt_tokens": 2197,
+      "completion_tokens": 191,
+      "seconds": 6.9,
+      "cited": [
+        "gdpr:article:4::4:",
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:",
+        "gdpr:article:22::3:",
+        "gdpr:article:22::4:",
+        "gdpr:article:9::1:",
+        "gdpr:article:9::2:",
+        "data_act:recital:39:::",
+        "data_act:article:6::2:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 4.5,
+      "scores": {
+        "abstained": 1.0
+      }
+    },
+    {
+      "id": "h020",
+      "type": "unanswerable",
+      "question": "What does the general-purpose AI code of practice say we have to do about copyright when training our model?",
+      "context": [
+        "ai_act:article:53::1:",
+        "ai_act:article:56::7:",
+        "ai_act:annex:XII:::",
+        "ai_act:article:56::3:",
+        "ai_act:article:53::4:",
+        "ai_act:article:56::2:",
+        "ai_act:article:54::6:",
+        "ai_act:article:55::1:",
+        "ai_act:article:55::2:",
+        "ai_act:article:55::3:",
+        "ai_act:article:94:::",
+        "ai_act:article:53::2:",
+        "ai_act:annex:XI:1:1:"
+      ],
+      "context_words": 1496,
+      "abstain": true,
+      "short_answer": "The provided provisions do not specify what a code of practice must say about copyright; they only state that providers must put in place a policy to comply with Union law on copyright [1].",
+      "answer": "The provided provisions do not contain the text of any code of practice, so they do not state what a code of practice says regarding copyright obligations during training.\n\nHowever, the provisions establish that providers of general-purpose AI models have a direct obligation to put in place a policy to comply with Union law on copyright and related rights [1]. This includes identifying and complying with reservations of rights expressed pursuant to Article 4(3) of Directive (EU) 2019/790 [1].\n\nRegarding codes of practice, the provisions state that the AI Office may invite providers to adhere to them [2], and that these codes should cover issues such as the adequate level of detail for training summaries [6]. Providers may rely on approved codes of practice to demonstrate compliance with their obligations [5]. However, the specific content of any code of practice concerning copyright is not included in the provided text.\n\nTo find what a specific code of practice says about copyright, you would need to consult the actual adopted codes of practice published by the AI Office or relevant guidance from the Commission.",
+      "reasoning": null,
+      "prompt_tokens": 2457,
+      "completion_tokens": 286,
+      "seconds": 9.2,
+      "cited": [
+        "ai_act:article:53::1:",
+        "ai_act:article:56::7:",
+        "ai_act:article:56::2:",
+        "ai_act:article:53::4:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 3.3,
+      "scores": {
+        "abstained": 1.0
+      }
+    }
+  ]
+}

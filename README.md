@@ -2,13 +2,13 @@
 
 regready finds and cites the provisions of five EU digital regulations that answer a question: the AI Act, GDPR, DORA, NIS2 and the Data Act. It does not give legal advice.
 
-The project plans to compare three ways of answering: classic retrieval, an agent that uses retrieval tools, and a hybrid of the two. Each is compared with a frontier model that answers without retrieval. Only classic retrieval is built so far. See [AGENTS.md](AGENTS.md) for the approach.
+The project compares three ways of answering: classic retrieval, an agent that uses retrieval tools, and a hybrid of the two. Each is compared with a frontier model that answers without retrieval. Classic retrieval and the hybrid mode are built. See [AGENTS.md](AGENTS.md) for the approach.
 
 ## Status
 
-Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, BM25, dense and hybrid retrieval, reranking, query rewriting, named lookup, reference links, parent reranking and reference groups, answer generation with a local LLM (classic RAG), a chat front end, and a first frontier comparison on 14 questions (`eval/baselines/`). See [eval/experiments.md](eval/experiments.md) for results.
+Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, BM25, dense and hybrid retrieval, reranking, query rewriting, named lookup, reference links, parent reranking and reference groups, answer generation with a local LLM (classic RAG and a hybrid mode with search and fetch tools), a chat front end, a blind frontier comparison on all 24 questions (`eval/baselines/`), a run-to-run variance study, and 20 held-out questions. See [eval/experiments.md](eval/experiments.md) for results.
 
-Next: a judge for answer correctness, checked against hand labels, the frontier baseline on the full eval set, and the agentic and hybrid modes. A first agentic mode was removed (see eval/experiments.md).
+Next: hand labels to validate the Claude judge (`eval/labels/`), review of the held-out questions, and the agentic mode. A first agentic mode was removed (see eval/experiments.md).
 
 ## Requirements
 
@@ -36,9 +36,9 @@ Each stage reads the output of the stage before it and writes its own output to 
 | Build chunks | `uv run python -m regready.chunk` | `data/chunks/` |
 | Embed chunks (needs the embedding server) | `uv run python -m regready.embed` | `data/vectors/` |
 | Run and score retrieval | `uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup --links 5 --parent --groups` (also `bm25` or `dense`. `--rewrite`, `--links`, `--parent` and `--groups` need `--rerank`. `dense` and `hybrid` need the embedding server, `--rerank` the reranker and `--rewrite` the LLM server) | `eval/runs/` |
-| Answer the eval questions (needs all three servers) | `uv run python -m regready.generate` (add `--thinking` to let the model reason first) | `eval/runs/` |
+| Answer the eval questions (needs all three servers) | `uv run python -m regready.generate` (add `--fetch` for the hybrid mode, `--questions eval/held_out.toml` for the held-out set, `--tag` to keep repeated runs apart) | `eval/runs/` |
 
-Extraction takes a few minutes and downloads docling's layout models on the first run. Embedding takes about 8 minutes and answer generation about 6 minutes on an M4 Pro. The other stages take seconds.
+Extraction takes a few minutes and downloads docling's layout models on the first run. Embedding takes about 8 minutes on an M4 Pro. Answer generation takes about 3 minutes, or about 10 in the hybrid mode. The other stages take seconds.
 
 ### Model servers
 
@@ -114,7 +114,7 @@ npm --prefix web run typecheck
 |---|---|
 | `corpus/` | The five acts as PDFs from EUR-Lex |
 | `corpus.md` | Source, version and known gaps for each act |
-| `eval/` | The eval set, its format and scoring rules, run records (`runs/`), frontier answers (`baselines/`) and the experiment log |
+| `eval/` | The eval set and held-out set, their format and scoring rules, run records (`runs/`), frontier answers (`baselines/`), blind judge sheets and scores (`judge/`), hand labels (`labels/`) and the experiment log |
 | `scripts/` | `run-local.sh`, which starts the model servers, API and chat app |
 | `src/regready/` | One module per pipeline stage. Each module's docstring describes its output format. |
 | `tests/` | Rule tests and corpus tests |
