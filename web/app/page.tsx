@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { FormEvent, MouseEvent, useEffect, useRef, useState } from "react";
+import Markdown, { Components } from "react-markdown";
 
 // The response of POST /api/ask. See src/regready/api.py.
 type Source = { n: number; label: string; text: string; url: string; cited: boolean };
@@ -9,34 +10,58 @@ type Message = { id: number; question: string; reply?: Reply; error?: string };
 
 // [2], or [2(c)(i)] when the model also names a point. Same as MARKER in
 // src/regready/generate.py.
-const MARKER = /(\[\d+(?:\([a-z0-9]+\))*\])/;
+const MARKER = /\[(\d+)((?:\([a-z0-9]+\))*)\]/g;
 
-// Turns each marker in the answer into a link to its source below the
-// answer. split() with a capture group returns text and markers in turn.
-function linkMarkers(answer: string, sources: Source[], id: number): ReactNode[] {
-  return answer.split(MARKER).map((part, i) => {
-    if (i % 2 === 0) return part;
-    const n = parseInt(part.slice(1));
-    const source = sources.find((s) => s.n === n);
-    if (!source) return part;
-    return (
-      <a key={i} className="marker" href={`#m${id}-s${n}`} title={source.label}>
-        {part}
-      </a>
-    );
-  });
+const EXAMPLES = [
+  "We had a database leak with customer emails in it. How fast do we have to report it?",
+  "We're a bank. Do we report cyber incidents under NIS2 or DORA?",
+  "Can our cloud provider still charge us to switch providers in 2027?",
+];
+
+const sourceId = (id: number, n: number) => `m${id}-s${n}`;
+
+// Turns each marker into a Markdown link to its source, so the Markdown
+// renderer keeps it inside bold text and list items. Markers that match no
+// source stay as text.
+function linkMarkers(answer: string, sources: Source[], id: number): string {
+  return answer.replace(MARKER, (marker, n: string, points: string) =>
+    sources.some((s) => s.n === Number(n)) ? `[\\[${n}${points}\\]](#${sourceId(id, Number(n))})` : marker,
+  );
 }
+
+// Opens the source's text when its marker is clicked, then lets the browser
+// jump to it.
+function openSource(event: MouseEvent<HTMLAnchorElement>) {
+  const target = document.getElementById(event.currentTarget.hash.slice(1));
+  const details = target?.querySelector("details");
+  if (details) details.open = true;
+}
+
+const components: Components = {
+  a: ({ href = "", children }) =>
+    href.startsWith("#m") ? (
+      <a className="marker" href={href} onClick={openSource}>
+        {children}
+      </a>
+    ) : (
+      <a href={href} target="_blank" rel="noreferrer">
+        {children}
+      </a>
+    ),
+};
 
 function SourceItem({ source, id }: { source: Source; id: number }) {
   return (
-    <li id={`m${id}-s${source.n}`}>
-      <span className="number">[{source.n}]</span>{" "}
-      <a href={source.url} target="_blank" rel="noreferrer">
-        {source.label}
-      </a>
+    <li id={sourceId(id, source.n)}>
       <details>
-        <summary>Text</summary>
-        <p>{source.text}</p>
+        <summary>
+          <span className="number">{source.n}</span>
+          <span className="label">{source.label}</span>
+        </summary>
+        <blockquote>{source.text}</blockquote>
+        <a className="eurlex" href={source.url} target="_blank" rel="noreferrer">
+          Read on EUR-Lex
+        </a>
       </details>
     </li>
   );
@@ -47,30 +72,34 @@ function Answer({ reply, id }: { reply: Reply; id: number }) {
   const other = reply.sources.filter((s) => !s.cited);
   return (
     <div className="answer">
-      {reply.abstain && <p className="abstain">The provisions found do not answer this question.</p>}
+      {reply.abstain && <p className="notice">The provisions found do not answer this question.</p>}
       <p className="short">{reply.short_answer}</p>
-      <p className="full">{linkMarkers(reply.answer, reply.sources, id)}</p>
+      <div className="full">
+        <Markdown components={components}>{linkMarkers(reply.answer, reply.sources, id)}</Markdown>
+      </div>
       {cited.length > 0 && (
-        <>
+        <section className="sources" aria-label="Sources">
           <h2>Sources</h2>
-          <ol className="sources">
+          <ol>
             {cited.map((s) => (
               <SourceItem key={s.n} source={s} id={id} />
             ))}
           </ol>
-        </>
+        </section>
       )}
       {other.length > 0 && (
         <details className="other">
-          <summary>Other retrieved provisions ({other.length})</summary>
-          <ol className="sources">
+          <summary>
+            {other.length} more {other.length === 1 ? "provision was" : "provisions were"} retrieved but not cited
+          </summary>
+          <ol>
             {other.map((s) => (
               <SourceItem key={s.n} source={s} id={id} />
             ))}
           </ol>
         </details>
       )}
-      <p className="meta">{reply.seconds} s</p>
+      <p className="meta">Answered in {reply.seconds} s</p>
     </div>
   );
 }
@@ -85,9 +114,8 @@ export default function Chat() {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  async function ask(event: FormEvent) {
-    event.preventDefault();
-    const question = input.trim();
+  async function ask(question: string) {
+    question = question.trim();
     if (!question || busy) return;
     const id = messages.length;
     setMessages((m) => [...m, { id, question }]);
@@ -100,46 +128,68 @@ export default function Chat() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question }),
       });
-      update = response.ok ? { reply: await response.json() } : { error: `The API returned ${response.status}.` };
+      update = response.ok
+        ? { reply: await response.json() }
+        : { error: `The API returned an error (${response.status}). Its log is in data/logs/api.log.` };
     } catch {
-      update = { error: "Could not reach the API." };
+      update = { error: "Could not reach the API. Start it with scripts/run-local.sh." };
     }
     setMessages((m) => m.map((message) => (message.id === id ? { ...message, ...update } : message)));
     setBusy(false);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    ask(input);
   }
 
   return (
     <main>
       <header>
         <h1>regready</h1>
-        <p>
-          Ask about the AI Act, GDPR, DORA, NIS2 or the Data Act. Each question is answered on its own, with
-          links to the provisions it cites. This is not legal advice.
-        </p>
+        <p>Answers from the AI Act, GDPR, DORA, NIS2 and the Data Act, with the provisions they come from.</p>
       </header>
 
-      <section className="messages">
-        {messages.map((m) => (
-          <article key={m.id}>
-            <p className="question">{m.question}</p>
-            {m.reply && <Answer reply={m.reply} id={m.id} />}
-            {m.error && <p className="error">{m.error}</p>}
-            {!m.reply && !m.error && <p className="meta">Searching the provisions and writing an answer…</p>}
-          </article>
-        ))}
-        <div ref={end} />
-      </section>
+      {messages.length === 0 && (
+        <section className="examples" aria-label="Example questions">
+          <p>Ask in your own words, or try one of these:</p>
+          <ul>
+            {EXAMPLES.map((example) => (
+              <li key={example}>
+                <button type="button" onClick={() => ask(example)}>
+                  {example}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      <form onSubmit={ask}>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="How fast must we report a data breach?"
-          aria-label="Question"
-        />
-        <button type="submit" disabled={busy || !input.trim()}>
-          Ask
-        </button>
+      {messages.map((m) => (
+        <article key={m.id}>
+          <h2 className="question">{m.question}</h2>
+          {m.reply && <Answer reply={m.reply} id={m.id} />}
+          {m.error && <p className="notice">{m.error}</p>}
+          {!m.reply && !m.error && (
+            <p className="meta waiting">Searching the five acts and writing an answer. This takes about 15 seconds.</p>
+          )}
+        </article>
+      ))}
+      <div ref={end} />
+
+      <form onSubmit={submit}>
+        <div className="field">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about your product or situation"
+            aria-label="Question"
+          />
+          <button type="submit" disabled={busy || !input.trim()}>
+            Ask
+          </button>
+        </div>
+        <p>Each question is answered on its own. This is not legal advice.</p>
       </form>
     </main>
   );

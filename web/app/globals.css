@@ -1,23 +1,25 @@
 :root {
-  --bg: #fafaf9;
-  --fg: #1c1917;
-  --muted: #78716c;
-  --border: #e7e5e4;
-  --card: #ffffff;
-  --accent: #1d4ed8;
-  --highlight: #fef9c3;
-  color-scheme: light dark;
+  --paper: #fcfcfd;
+  --ink: #1a1d24;
+  --slate: #6a7081;
+  --rule: #e4e6eb;
+  --blue: #1f3a93;
+  --mark: #eef2ff;
+  --amber: #8a5300;
+  --measure: 680px;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1917;
-    --fg: #f5f5f4;
-    --muted: #a8a29e;
-    --border: #44403c;
-    --card: #292524;
-    --accent: #93c5fd;
-    --highlight: #422006;
+    --paper: #16181d;
+    --ink: #e7e9ee;
+    --slate: #9097a6;
+    --rule: #2c3039;
+    --blue: #9db3ff;
+    --mark: #232a45;
+    --amber: #e0a85a;
+    color-scheme: dark;
   }
 }
 
@@ -27,155 +29,314 @@
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font: 16px/1.5 system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 17px/1.6 var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 main {
-  max-width: 760px;
+  max-width: calc(var(--measure) + 32px);
   margin: 0 auto;
-  padding: 24px 16px 96px;
-}
-
-header h1 {
-  margin: 0 0 4px;
-  font-size: 1.5rem;
-}
-
-header p,
-.meta {
-  color: var(--muted);
-  font-size: 0.875rem;
+  padding: 56px 16px 180px;
 }
 
 a {
-  color: var(--accent);
+  color: var(--blue);
+  text-underline-offset: 3px;
 }
 
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Header and examples */
+
+header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+header p {
+  margin: 4px 0 0;
+  color: var(--slate);
+}
+
+.examples {
+  margin-top: 48px;
+}
+
+.examples p {
+  margin: 0 0 8px;
+  color: var(--slate);
+  font-size: 0.9375rem;
+}
+
+.examples ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.examples button {
+  display: block;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.examples button:hover {
+  color: var(--blue);
+}
+
+/* One exchange: question, short answer, full answer, sources */
+
 article {
-  margin: 24px 0;
+  margin-top: 48px;
+  padding-top: 32px;
+  border-top: 1px solid var(--rule);
+}
+
+article:first-of-type {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .question {
-  margin-left: auto;
-  width: fit-content;
-  max-width: 85%;
-  padding: 8px 14px;
-  border-radius: 14px;
-  background: var(--accent);
-  color: var(--bg);
-}
-
-.answer {
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--card);
+  margin: 0 0 20px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--slate);
 }
 
 .short {
-  margin-top: 0;
+  margin: 0 0 20px;
+  font-size: 1.375rem;
+  line-height: 1.4;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .full {
-  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
+.full > :first-child {
+  margin-top: 0;
+}
+
+.full p,
+.full ul,
+.full ol {
+  margin: 0 0 14px;
+}
+
+.full ul,
+.full ol {
+  padding-left: 1.25em;
+}
+
+.full li {
+  margin-bottom: 6px;
+}
+
+.full strong {
+  font-weight: 600;
+}
+
+/* A citation in the answer, such as [2]. */
 .marker {
+  font-size: 0.8em;
+  font-weight: 600;
   text-decoration: none;
-  font-size: 0.85em;
+  white-space: nowrap;
 }
 
-.abstain,
-.error {
-  color: #b45309;
+.marker:hover {
+  text-decoration: underline;
 }
 
-.answer h2 {
-  margin: 16px 0 4px;
+.notice {
+  margin: 0 0 16px;
+  padding-left: 12px;
+  border-left: 2px solid var(--amber);
+  color: var(--amber);
+}
+
+.meta {
+  margin: 24px 0 0;
+  color: var(--slate);
   font-size: 0.875rem;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
-.sources {
+.waiting {
+  margin-top: 0;
+  animation: breathe 2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting {
+    animation: none;
+  }
+}
+
+/* Sources */
+
+.sources h2 {
+  margin: 32px 0 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.sources ol,
+.other ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.sources li {
-  padding: 6px 8px;
-  border-radius: 8px;
-  font-size: 0.9rem;
+.sources li,
+.other li {
+  border-top: 1px solid var(--rule);
 }
 
-/* The source a [n] link jumps to. */
-.sources li:target {
-  background: var(--highlight);
-}
-
-.number {
-  color: var(--muted);
-}
-
-.sources details {
-  margin-left: 2em;
+.sources li:last-child,
+.other li:last-child {
+  border-bottom: 1px solid var(--rule);
 }
 
 .sources summary,
-.other > summary {
+.other li summary {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
   cursor: pointer;
-  color: var(--muted);
-  font-size: 0.8rem;
+  list-style: none;
+  font-size: 0.9375rem;
 }
 
-.sources details p {
+.sources summary::-webkit-details-marker,
+.other li summary::-webkit-details-marker {
+  display: none;
+}
+
+.number {
+  min-width: 1.5em;
+  color: var(--blue);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sources summary:hover .label,
+.other li summary:hover .label {
+  color: var(--blue);
+}
+
+/* The text of the law. */
+blockquote {
+  margin: 0 0 8px calc(1.5em + 12px);
   white-space: pre-wrap;
-  margin: 4px 0;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.eurlex {
+  display: inline-block;
+  margin: 0 0 14px calc(1.5em + 12px);
+  font-size: 0.875rem;
+}
+
+/* The source a citation jumps to. */
+li:target {
+  background: var(--mark);
+  box-shadow: -8px 0 0 var(--mark), 8px 0 0 var(--mark);
 }
 
 .other {
-  margin-top: 12px;
+  margin-top: 16px;
 }
+
+.other > summary {
+  padding: 6px 0;
+  color: var(--slate);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* Question box */
 
 form {
   position: fixed;
+  right: 0;
   bottom: 0;
   left: 0;
-  right: 0;
+  padding: 24px 16px 12px;
+  background: linear-gradient(to bottom, transparent, var(--paper) 24px);
+}
+
+.field {
   display: flex;
-  gap: 8px;
-  max-width: 760px;
+  max-width: var(--measure);
   margin: 0 auto;
-  padding: 16px;
-  background: var(--bg);
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.field:focus-within {
+  border-color: var(--blue);
 }
 
 input {
   flex: 1;
   min-width: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--fg);
+  padding: 12px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
   font: inherit;
 }
 
-button {
-  padding: 10px 18px;
+input::placeholder {
+  color: var(--slate);
+}
+
+.field button {
+  padding: 0 0 0 16px;
   border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--bg);
+  background: none;
+  color: var(--blue);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
-button:disabled {
-  opacity: 0.5;
+.field button:disabled {
+  color: var(--slate);
+  opacity: 0.6;
   cursor: default;
+}
+
+form p {
+  max-width: var(--measure);
+  margin: 8px auto 0;
+  color: var(--slate);
+  font-size: 0.8125rem;
 }
