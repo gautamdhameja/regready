@@ -296,6 +296,9 @@ class Parser:
         if self.expect_title:
             self.expect_title = False
             if not marker and text[:1] not in QUOTES and len(text) < 250:
+                # The AI Act PDF prints "Subject matter'" with a stray quote mark.
+                if text[-1] in QUOTES and sum(text.count(q) for q in QUOTES) % 2:
+                    text = text[:-1]
                 self.title = text
                 self.emit(text, page, "title")
                 return

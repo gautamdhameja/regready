@@ -3,6 +3,11 @@
 This is the only module that runs docling's PDF conversion. clean.py reads
 the saved JSON with docling-core's document model.
 
+Input:  corpus/<name>.pdf
+Output: data/extracted/<name>.json (docling JSON) and <name>.meta.json
+        (source_pdf, source_sha256, docling_version, layout_model, do_ocr,
+        do_cell_matching, extracted_at)
+
 Run: uv run python -m regready.extract
 """
 

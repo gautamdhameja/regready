@@ -90,14 +90,14 @@ def test_parser_reports_no_problems(act):
     assert structure_problems == []
     # AI Act Article 43(1) restarts its points in a second subparagraph.
     # Any other restart needs a look, because the two lists share cites.
-    expected_notes = ["ai_act:article:43::1:a (seq 563): points restart after a subparagraph"] if act.key == "ai_act" else []
+    expected_notes = ["ai_act:article:43::1:a (seq 556): points restart after a subparagraph"] if act.key == "ai_act" else []
     assert notes == expected_notes
 
 
 @pytest.mark.parametrize("act", EXPECTED)
 def test_no_leftover_noise(act):
     for r in load_units(act):
-        assert not re.search("[▼►\u00ad]", r["text"]), r["cite"]
+        assert not re.search("[▼►◄\u00ad]", r["text"]), r["cite"]
         assert not BODY_STAMP.match(r["text"]), r["cite"]
         # A section heading inside an article means the parser missed it.
         assert not (r["unit"] == "article" and SECTION.match(r["text"])), r["cite"]

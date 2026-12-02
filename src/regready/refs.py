@@ -35,6 +35,10 @@ Resolution rules
 - A target that does not exist makes the whole reference unresolved.
 - "this Article" or "this Regulation" on their own name no other unit and
   make no record.
+- "of that Article" is not resolved: the reference is unresolved, so
+  "paragraph 1 of that Article" never resolves to the block's own article.
+- A range of chapters or sections, such as "Chapters II to IV", is
+  unresolved.
 
 Run: uv run python -m regready.refs
 """
@@ -67,9 +71,13 @@ PLURAL = r"(?:Articles|Annexes|[Pp]aragraphs|[Pp]oints|[Ss]ubparagraphs|Chapters
 IDENT = r"(?:\d+[a-z]?(?:\(\d+[a-z]?\)|\([a-z]{1,3}\))*|[IVXL]+\b|[A-Z]\b|\((?:\d+[a-z]?|[a-z]{1,3})\)(?:\([a-z]{1,3}\))?)"
 SEP = r"(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|to)\s+)"
 # A singular word takes one identifier, plus bare paragraphs as in
-# "Article 6(1) and (2)". Only a plural word takes a list, so the "15" in
-# "Article 6, 15 days later" is not read as an article.
-SINGULAR_IDS = rf"{IDENT}(?:{SEP}\((?:\d+[a-z]?|[a-z]{{1,3}})\))*"
+# "Article 6(1) and (2)", and one more number after "and" or "or", as in
+# "Article 55 or 56" (the acts write this, not "Articles 55 or 56"). Only a
+# plural word takes a comma list, so the "15" in "Article 6, 15 days later"
+# is not read as an article.
+TIME_UNIT = r"(?:days?|weeks?|months?|years?|hours?|working|calendar)\b"
+SINGULAR_IDS = (rf"{IDENT}(?:{SEP}\((?:\d+[a-z]?|[a-z]{{1,3}})\))*"
+                rf"(?:\s+(?:and|or)\s+\d+[a-z]?\b(?!\s+{TIME_UNIT}))?")
 PLURAL_IDS = rf"{IDENT}(?:{SEP}{IDENT})*"
 SEGMENT = (
     rf"(?:{ORDINAL}\s+)?(?:{SINGULAR}\s+{SINGULAR_IDS}|{PLURAL}\s+{PLURAL_IDS})"
@@ -87,12 +95,14 @@ ACT_REF = (
     r"(?:\((?:EU|EC|EEC|EU,\s*Euratom)\)\s+)?(?:No\s+)?"
     r"(?P<number>\d{2,4}/\d+(?:/[A-Z]{2,4})?)"
 )
+# "of" names the act. "to" does too, but only before a named act, as in
+# "Annex I to Regulation (EC) No 725/2004".
 SUFFIX = (
     r",?\s+(?:of\s+(?:"
     r"(?P<self>this)\s+(?:Regulation|Directive)\b"
     r"|(?P<anaphor>that|those)\s+(?P<anaphor_kind>Regulation|Directive|Decision|Article)s?\b"
-    r"|(?:the\s+)?(?P<treaty>TFEU|TEU|Charter|Treaty)\b"
-    rf"|(?:Commission\s+|Council\s+)?(?:Delegated\s+|Implementing\s+)?{ACT_REF})"
+    r"|(?:the\s+)?(?P<treaty>TFEU|TEU|Charter|Treaty)\b)"
+    rf"|(?:of|to)\s+(?:Commission\s+|Council\s+)?(?:Delegated\s+|Implementing\s+)?{ACT_REF}"
     r"|(?P<treaty_short>TFEU|TEU)\b"
     r"|(?P<thereof>thereof)\b)"
 )
@@ -265,6 +275,8 @@ def resolve(group: dict, act: str, block: dict, index: Index) -> list[dict] | No
 
     # Chapters and sections of the enacting terms.
     if group["chapter"] or (group["section"] and not group["annex"] and block["unit"] != "annex"):
+        if any(item[0] == "range" for item in group["chapter"] + group["section"]):
+            return None  # "Chapters II to IV": ranges of chapters are not expanded
         chapters = [c[1] for c in group["chapter"] if c[0] == "one"] or ([block["chapter"]] if same_act else [])
         sections = [s[1] for s in group["section"] if s[0] == "one"] or [None]
         targets = [{"act": act, "chapter": c, "section": s} for c in chapters for s in sections]
@@ -397,7 +409,7 @@ def find_refs_in(text: str, default: str, block: dict, index: Index) -> list[dic
     mentions = [(m.start(), m.group("kind"), m.group("number")) for m in ACT_MENTION.finditer(text)]
     records = []
     for m in REFERENCE.finditer(text):
-        groups = [g for g in read_chain(m.group("chain")) if any(g.values())]
+        groups = read_chain(m.group("chain"))
         if not groups:
             continue  # "this Article" or "the first subparagraph" alone
         act = find_act(m, block, mentions, default)

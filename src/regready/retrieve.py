@@ -74,7 +74,7 @@ import argparse
 import json
 import re
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import cast
 from pathlib import Path
 
@@ -207,32 +207,41 @@ def expand(chunks: list[dict], level: str, units: Units) -> list[dict]:
     return pieces
 
 
+def chunk_index(chunks: list[dict]) -> dict[tuple[str, int], int]:
+    """The chunk that holds each block, by (act, seq)."""
+    return {(c["act"], seq): i for i, c in enumerate(chunks) for seq in c["blocks"]}
+
+
+def unit_targets(refs: list[dict], chunk_of: dict[tuple[str, int], int]) -> Iterator[tuple[int, dict]]:
+    """(source chunk, target) for each resolved reference to an article,
+    annex or recital. References to chapters are left out."""
+    for ref in refs:
+        source = chunk_of.get((ref["source"].split(":")[0], ref["seq"]))
+        if ref["status"] == "resolved" and source is not None:
+            yield from ((source, target) for target in ref["targets"] if "unit" in target)
+
+
 def cited_pieces(chunks: list[dict], units: Units, refs: list[dict]) -> dict[int, list[dict]]:
     """The provisions each chunk cites, as pieces, in order of reference.
 
-    A piece is the cited point, paragraph or whole unit. Pieces that hold
-    the chunk's own blocks are left out. Pieces are taken in order while
-    their words fit in CITED_WORDS, so a reference to a long annex adds
-    nothing.
+    A piece is the cited point, paragraph or whole unit. A piece is left out
+    if it shares a block with the chunk or with a piece already taken, such
+    as a point of a paragraph already taken. Each piece is added if the
+    words taken so far still fit in CITED_WORDS, so a reference to a long
+    annex adds nothing.
     """
-    chunk_of = {(c["act"], seq): i for i, c in enumerate(chunks) for seq in c["blocks"]}
     cited: dict[int, list[dict]] = {}
-    for ref in refs:
-        source = chunk_of.get((ref["source"].split(":")[0], ref["seq"]))
-        if ref["status"] != "resolved" or source is None:
+    for source, target in unit_targets(refs, chunk_index(chunks)):
+        level = "point" if target["point"] else "paragraph" if target["paragraph"] else "article"
+        piece = units.piece(make_cite(*(target[k] for k in LOCATION)), level, set())
+        if not piece:
             continue
-        own = {(chunks[source]["act"], seq) for seq in chunks[source]["blocks"]}
-        for target in ref["targets"]:
-            if "unit" not in target:
-                continue  # a chapter
-            level = "point" if target["point"] else "paragraph" if target["paragraph"] else "article"
-            piece = units.piece(make_cite(*(target[k] for k in LOCATION)), level, set())
-            if not piece or own & {(piece["act"], seq) for seq in piece["blocks"]}:
-                continue
-            taken = cited.get(source, [])
-            if piece["cite"] not in {p["cite"] for p in taken} and \
-                    sum(p["words"] for p in taken) + piece["words"] <= CITED_WORDS:
-                cited[source] = [*taken, piece]
+        taken = cited.get(source, [])
+        used = {(chunks[source]["act"], seq) for seq in chunks[source]["blocks"]}
+        used |= {(p["act"], seq) for p in taken for seq in p["blocks"]}
+        if not used & {(piece["act"], seq) for seq in piece["blocks"]} and \
+                sum(p["words"] for p in taken) + piece["words"] <= CITED_WORDS:
+            cited[source] = [*taken, piece]
     return cited
 
 
@@ -240,23 +249,17 @@ class Links:
     """Chunks linked by resolved cross-references, in both directions."""
 
     def __init__(self, chunks: list[dict], blocks: list[dict], refs: list[dict]):
-        chunk_of = {(c["act"], seq): i for i, c in enumerate(chunks) for seq in c["blocks"]}
+        chunk_of = chunk_index(chunks)
         targets: dict[str, list[int]] = {}  # target as JSON -> chunks it covers
         self.links: dict[int, set[int]] = defaultdict(set)
-        for ref in refs:
-            source = chunk_of.get((ref["source"].split(":")[0], ref["seq"]))
-            if ref["status"] != "resolved" or source is None:
-                continue
-            for target in ref["targets"]:
-                if "unit" not in target:
-                    continue  # a chapter
-                key = json.dumps(target, sort_keys=True)
-                if key not in targets:
-                    targets[key] = sorted({chunk_of[b] for b in gold_blocks(target, blocks) if b in chunk_of})
-                for i in targets[key]:
-                    if i != source:
-                        self.links[source].add(i)
-                        self.links[i].add(source)
+        for source, target in unit_targets(refs, chunk_of):
+            key = json.dumps(target, sort_keys=True)
+            if key not in targets:
+                targets[key] = sorted({chunk_of[b] for b in gold_blocks(target, blocks) if b in chunk_of})
+            for i in targets[key]:
+                if i != source:
+                    self.links[source].add(i)
+                    self.links[i].add(source)
 
     def linked(self, i: int) -> list[int]:
         return sorted(self.links[i])
@@ -332,7 +335,7 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
             name += "+parent"
         cited_chunks: dict[int, list[int]] = {}
         if groups:
-            chunk_of = {(c["act"], seq): i for i, c in enumerate(chunks) for seq in c["blocks"]}
+            chunk_of = chunk_index(chunks)
             for i, pieces in cited_pieces(chunks, units, refs).items():
                 texts[i] += "\n\nCited:\n" + "\n\n".join(p["text"] for p in pieces)
                 cited_chunks[i] = list(dict.fromkeys(chunk_of[p["act"], seq] for p in pieces
@@ -361,7 +364,8 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
                 scores |= reranker.score_ids(query, list(dict.fromkeys(linked)), texts)
             ranked = [j for i in by_score(scores) for j in [i, *cited_chunks.get(i, [])]]
             ranked = list(dict.fromkeys(ranked))
-            return ranked + [i for i in candidates if i not in set(ranked)]
+            seen = set(ranked)
+            return ranked + [i for i in candidates if i not in seen]
 
     if lookup:
         by_unit = defaultdict(list)
@@ -373,7 +377,8 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
 
         def find(query: str) -> list[int]:
             first = [i for cite in named_units(query) for i in by_unit[cite]]
-            return first + [i for i in retrieved(query) if i not in set(first)]
+            seen = set(first)
+            return first + [i for i in retrieved(query) if i not in seen]
 
     return find, details, name
 

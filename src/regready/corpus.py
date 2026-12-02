@@ -7,7 +7,7 @@ from dataclasses import dataclass
 class Act:
     key: str  # used in citations and file names, such as "ai_act"
     name: str  # used in chunk headers, such as "AI Act"
-    number: str  # as other acts cite it: "Regulation (EU) 2024/1689"
+    number: str  # as other acts cite it, such as "2024/1689" in "Regulation (EU) 2024/1689"
     stem: str  # file name of the PDF in corpus/, without ".pdf"
     celex: str  # CELEX number of the indexed text; consolidated texts carry a version date
     version_date: str

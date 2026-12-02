@@ -1,4 +1,6 @@
-"""BM25 and expansion rules, tested on small hand-made inputs."""
+"""Retrieval rules, tested on small hand-made inputs."""
+
+import json
 
 from regready.chunk import build
 from regready.parse import make_cite
@@ -130,3 +132,46 @@ def test_cited_pieces_skip_the_chunks_own_text_and_long_targets(monkeypatch):
     monkeypatch.setattr(retrieve, "CITED_WORDS", 5)
     long = [{"source": "ai_act:article:5::2:", "seq": 4, "status": "resolved", "targets": [target("1")]}]
     assert retrieve.cited_pieces(chunks, UNITS, long) == {}
+
+
+def test_cited_pieces_skip_a_point_of_a_paragraph_already_taken():
+    from regready.retrieve import cited_pieces
+    chunks = [CHUNKS[seq] for seq in (1, 2, 3, 4)]
+    refs = [{"source": "ai_act:article:5::2:", "seq": 4, "status": "resolved",
+             "targets": [target("1"), target("1", "f")]}]
+    assert [p["cite"] for p in cited_pieces(chunks, UNITS, refs)[3]] == ["ai_act:article:5::1:"]
+
+
+class StubReranker:
+    """Scores texts by the words they contain, in place of the reranker server."""
+    model = {"file": "stub"}
+
+    def score_ids(self, query, ids, texts):
+        return {i: 0.9 if "Member States" in texts[i] else 0.5 if "prohibited" in texts[i] else 0.1 for i in ids}
+
+
+def test_search_reranks_keeps_cited_chunks_with_their_chunk_and_appends_the_rest(tmp_path, monkeypatch):
+    from regready import retrieve
+    from regready.corpus import ACTS
+    for act in ACTS:
+        (tmp_path / f"{act.key}.jsonl").write_text("")
+    # Paragraph 2 cites point (h) of paragraph 1.
+    ref = {"source": "ai_act:article:5::2:", "seq": 4, "status": "resolved", "targets": [target("1", "h")]}
+    (tmp_path / "ai_act.jsonl").write_text(json.dumps(ref) + "\n")
+    monkeypatch.setattr(retrieve, "REFS_DIR", tmp_path)
+    monkeypatch.setattr(retrieve, "load_units", lambda acts: BLOCKS)
+    monkeypatch.setattr(retrieve, "Reranker", StubReranker)
+    chunks = [CHUNKS[seq] for seq in (1, 2, 3, 4)]  # lead-in, (f), (h), paragraph 2
+
+    find, details, name = retrieve.build("bm25", 2, chunks, groups=True)
+    assert name == "bm25+rerank2+groups"
+    # BM25 ranks (f) first. The reranker sees the top 2, (f) and paragraph 2.
+    first_stage = retrieve.search(retrieve.bm25_index([c["text"] for c in chunks]), QUERY, retrieve.DEPTH)
+    assert first_stage == [1, 3, 0, 2]
+    # The reranker puts paragraph 2 first, and the point it cites, (h),
+    # comes right after it. Then (f). Last the lead-in, which was found but
+    # not reranked. (h) appears once.
+    assert find(QUERY) == [3, 2, 1, 0]
+
+
+QUERY = "emotion recognition following Member"

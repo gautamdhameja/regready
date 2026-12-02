@@ -39,8 +39,18 @@ fi
 LOGS=data/logs
 mkdir -p "$LOGS"
 
+# A service left over from an earlier run would answer in place of the new
+# one, which then fails to start.
+for port in 8081 8082 8083 8000 3000; do
+  if curl -s -o /dev/null "http://127.0.0.1:$port"; then
+    echo "Port $port is in use. Stop whatever runs there first." >&2
+    exit 1
+  fi
+done
+
 # Stop every process this script started when it exits, including on Ctrl-C.
-trap 'trap - EXIT; echo "Stopping."; kill 0' INT TERM EXIT
+# The trap removes itself first, because kill 0 also signals this script.
+trap 'trap - INT TERM EXIT; echo "Stopping."; kill 0' INT TERM EXIT
 
 # The local path of a model file, downloaded on first use.
 model() {

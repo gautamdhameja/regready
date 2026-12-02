@@ -95,3 +95,24 @@ def test_correlation_table_columns():
     table = "Directive (EU) 2016/1148 | This Directive\nArticle 7(1) | Article 6(1)"
     refs = find_refs(block(table, kind="table"), INDEX)
     assert [r["status"] for r in refs] == ["outside_corpus", "resolved"]
+
+
+def test_singular_word_with_or_takes_both_numbers_and_the_suffix():
+    [ref] = find_refs(block("Article 4 or 5 of Directive (EU) 2022/2555"), INDEX)
+    assert ref["text"] == "Article 4 or 5 of Directive (EU) 2022/2555"  # not DORA Article 4
+    assert targets("paragraph 1 or 2 of this Article", number="5") == (
+        "resolved", [("dora", "5", "1", None), ("dora", "5", "2", None)])
+
+
+def test_a_number_before_a_time_unit_is_not_a_second_article():
+    assert targets("under Article 6 and 15 days later") == ("resolved", [("dora", "6", None, None)])
+
+
+def test_annex_to_another_act_is_outside_the_corpus():
+    assert targets("Annex I to Regulation (EC) No 725/2004") == ("outside_corpus", [])
+
+
+def test_a_range_of_chapters_is_unresolved():
+    assert targets("Chapters II to IV") == ("unresolved", [])
+    [ref] = find_refs(block("Chapter II"), INDEX)
+    assert ref["status"] == "resolved" and ref["targets"] == [{"act": "dora", "chapter": "II", "section": None}]

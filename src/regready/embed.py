@@ -16,14 +16,16 @@ similarity.
 meta.json records where the vectors came from. The model is read from the
 server, not from a setting, so the record cannot name the wrong model:
 
-  model           Hugging Face repo, revision and file, and quantization
-  llama_cpp       llama.cpp build that computed the vectors
+  model           Hugging Face repo, revision and file, quantization, and
+                  llama_cpp: the llama.cpp build that computed the vectors
   query_prompt    how queries are wrapped before they are embedded
   chunks_sha256   hash of the chunk file the vectors belong to
-  count, dims, created_at
+  count, dims, seconds, created_at
 
-Vectors from different models are never mixed: each model gets its own
-directory, and search checks that the server runs the same model.
+Vectors from different models are never mixed. Each model file gets its own
+directory, and search refuses vectors whose repo, revision or file differs
+from the model the server runs. Embedding another revision of the same file
+replaces the old vectors.
 
 Run: uv run python -m regready.embed
 """
@@ -117,6 +119,9 @@ def main() -> None:
     started = time.perf_counter()
     vectors = embed(texts)
     seconds = round(time.perf_counter() - started)
+    # Remove the old meta.json first and write the new one last, so a crash in
+    # between leaves vectors that DenseIndex refuses to load.
+    (out / "meta.json").unlink(missing_ok=True)
     np.save(out / "vectors.npy", vectors)
     meta = {
         "model": model,

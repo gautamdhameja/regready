@@ -149,3 +149,11 @@ def test_chapter_before_first_article_in_consolidated_text():
              item("Article 1", label="section_header"), item("Subject matter", label="section_header")]
     records, problems = parse(items, "gdpr", "2016-05-04", True)
     assert problems == [] and records[0]["chapter"] == "I"
+
+
+def test_a_stray_quote_mark_after_a_title_is_removed():
+    # The AI Act PDF prints "Subject matter'".
+    records = consolidated(item("Subject matter'", label="section_header"), item("This Regulation applies.", label="text"))
+    assert records[0]["text"] == records[1]["title"] == "Subject matter"
+    records = consolidated(item("Meaning of 'provider'", label="section_header"), item("Text.", label="text"))
+    assert records[0]["text"] == "Meaning of 'provider'"

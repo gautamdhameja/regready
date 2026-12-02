@@ -1,8 +1,8 @@
 # Experiments
 
-This log records retrieval experiments, including the ones that were dropped. Full scores for kept runs are in `runs/`.
+This log records retrieval and answer experiments, including the ones that were dropped. Full scores for kept runs are in `runs/`.
 
-All numbers are overall scores at chunk level, on the 19 scored questions. One question is worth about 5 percentage points, so treat small differences as signs, not proof.
+Retrieval numbers are overall scores on the 19 scored questions, at chunk level unless a section says otherwise. One question is worth about 5 percentage points, so treat small differences as signs, not proof.
 
 ## 2026-12-01: BM25 baseline
 
@@ -97,7 +97,7 @@ Qwen3.6-35B-A3B (Q4_K_M, `ggml-org/Qwen3.6-35B-A3B-GGUF`) through llama.cpp, wit
 
 These scores are mechanical: they check citations against gold and the abstain flag. Correctness and faithfulness need a judge and are not scored yet.
 
-| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per question |
+| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per answer (LLM only) |
 |---|---|---|---|---|---|
 | Prompt 1, no thinking | 0.81 | 0.38 | 4 | 5 | 7 |
 | Prompt 2, no thinking (kept) | 0.81 | 0.37 | 0 | 5 | 9 |
@@ -157,7 +157,7 @@ Parsing removes paragraph and point markers from block text. A paragraph-level p
 
 Prompt 3 adds rules for failures seen in the frontier comparison: use only provisions that apply, copy provision numbers exactly, give whole lists, say which act applies and why, say that NIS2 applies through national law, and put the main condition in the short answer. All runs use the kept retrieval unless noted.
 
-| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per question |
+| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per answer (LLM only) |
 |---|---|---|---|---|---|
 | Prompt 2, old retrieval | 0.81 | 0.37 | 0 | 5 | 9 |
 | Prompt 2 | 0.86 | 0.34 | 1 | 4 | 9 |
@@ -228,7 +228,7 @@ Bridges found DORA Article 1(2) for q016 but pushed Data Act Article 1(5) out of
 
 ### Answers with links
 
-| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per question |
+| Run | Citation recall | Citation precision | Wrong abstentions (of 19) | Correct abstentions (of 5) | Seconds per answer (LLM only) |
 |---|---|---|---|---|---|
 | Prompt 3, rewrite and lookup | 0.83 | 0.45 | 0 | 4 | 9 |
 | Prompt 3, with links (kept) | 0.93 | 0.44 | 0 | 4 | 8 |
@@ -237,7 +237,7 @@ On the 14 frontier comparison questions, the local score stays at 67 of 72. q018
 
 ## 2026-12-02: Agentic mode: removed for now
 
-A first agentic mode gave the local LLM three tools over MCP: search, fetch a provision, and follow references. It answered under the same rules as classic mode. Over 24 questions it scored citation recall 0.89 (classic 0.93), precision 0.47 (0.44), 3 of 5 correct abstentions (4 of 5), and 26 seconds per question (8).
+A first agentic mode gave the local LLM three tools over MCP: search, fetch a provision, and follow references. It answered under the same rules as classic mode. Over 24 questions it scored citation recall 0.89 (classic 0.93), precision 0.47 (0.44), 3 of 5 correct abstentions (4 of 5), and 26 seconds per question (8, LLM time only).
 
 It fixed q011 by fetching Annex III, but picked the wrong act for q003, said a bank may report under both NIS2 and DORA for q016, and answered q021. It called the reference tool once in 24 questions. The comparison was not fair: its search tool had no query rewriting, lookup or links, and its act filter dropped results after reranking instead of before.
 
@@ -250,7 +250,7 @@ The reranker scored each small chunk on its own. Many provisions mean little alo
 Two changes, tested separately and together:
 
 - Parent (`--parent`): the reranker scores each chunk's paragraph instead of the chunk. Paragraphs over 400 words, such as the definitions articles and Annex III, are reranked as the chunk. 2,370 of 2,417 paragraphs fit.
-- Groups (`--groups`): the reranker scores each chunk with the text of the provisions it cites appended, up to 400 words of cited text. Only the provisions it cites, not the ones that cite it. The cited chunks follow their chunk in the ranking. 1,456 of 4,528 chunks get a group.
+- Groups (`--groups`): the reranker scores each chunk with the text of the provisions it cites appended, up to 400 words of cited text. Only the provisions it cites, not the ones that cite it. The cited chunks follow their chunk in the ranking. 1,224 of 4,528 chunks get a group. (This said 1,456 until the code review below: that count included empty groups.)
 
 Paragraph level, all with rewrite, lookup and links 5:
 
@@ -267,7 +267,7 @@ q011 is still missed: Annex III is too long for either rule. q012 is still misse
 
 ### Answers with parent and groups
 
-| Run | Citation recall | Citation precision | Correct abstentions (of 5) | Seconds per question |
+| Run | Citation recall | Citation precision | Correct abstentions (of 5) | Seconds per question (retrieval and answer) |
 |---|---|---|---|---|
 | Links | 0.93 | 0.44 | 4 | 10.5 |
 | Parent and groups (kept) | 0.92 | 0.42 | 4 | 14.7 |
@@ -279,3 +279,23 @@ On the 14 frontier comparison questions, the local score is 68 of 72 (67 before,
 The change is kept because it fixes a structural failure (q016) and gives full recall at 3,000 words. The answer scores are about flat: retrieval is no longer the main limit.
 
 The answer run used a version with a bug: chunks whose references were all skipped got an empty "Cited:" line in their rerank text. After the fix, the retrieval scores are identical. The answer run was not repeated.
+
+## 2026-12-02: Code review fixes
+
+Four independent reviews found bugs in the pipeline, the answer scorer and the chat app. The fixes that change data or scores:
+
+- Cleaning: the second line of a footnote, when docling split it off, was filed as body text in 11 units, such as GDPR Article 43(2) and DORA recital 2. It now joins its footnote. The corrigendum end mark `◄` is removed. A dash item on a new page is no longer joined to the item before it (DORA Article 35(1)(d)). AI Act Article 41(1), points (ii) to (iv), now sit under point (a). The AI Act Article 1 title loses a stray quote mark.
+- References: "Article 55 or 56" now resolves both articles, with the act suffix (about 20 references). "Annex I to Regulation (EC) No 725/2004" is now outside the corpus; NIS2 Annex I resolved it to NIS2 Annex I before. Ranges of chapters are unresolved instead of resolving to one chapter.
+- Groups: a cited piece that overlaps a piece already in the group is left out, such as GDPR Article 45(2)(b) after Article 45(2).
+- Answer scoring: a marker that cites several provisions, such as `[4; 5]`, counted none of them. Markers in the short answer were not counted. Both now count.
+
+The chunks went from 4,528 to 4,494, so the vectors were rebuilt. 1,225 chunks get a group. The run records of the kept configuration were rerun and replace the earlier ones of the same name; those are in git history.
+
+Retrieval at paragraph level is unchanged for every question: recall@1500 0.95, MRR 0.83, nDCG@10 0.80. At chunk and point level only q017 moved (MRR 1.0 to 0.5).
+
+| Run | Citation recall | Citation precision | Correct abstentions (of 5) | Seconds per question (retrieval and answer) |
+|---|---|---|---|---|
+| Parent and groups, before the fixes | 0.92 | 0.42 | 4 | 14.7 |
+| Parent and groups, after the fixes | 0.93 | 0.52 | 4 | 13.4 |
+
+The LLM samples at temperature 0.7, so answers differ between runs, and most of the change is that. This run has no multi-provision markers, so the scorer fix does not show in it. q009 cites [24] with 10 provisions in context; it is reported as an invalid marker.

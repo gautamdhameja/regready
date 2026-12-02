@@ -73,9 +73,11 @@ Write two answers for every question:
 
 ## Examples
 
+These examples are not in `questions.toml`.
+
 ```toml
 [[questions]]
-id = "q001"
+id = "q900"
 type = "definition"
 question = "How does the GDPR define 'consent'?"
 gold = [
@@ -86,7 +88,7 @@ full_answer = "Any freely given, specific, informed and unambiguous indication o
 notes = "Article 4 uses numbered definitions, not paragraphs."
 
 [[questions]]
-id = "q002"
+id = "q901"
 type = "unanswerable"
 question = "What does German law add to the NIS2 incident reporting rules?"
 gold = []
@@ -96,7 +98,7 @@ full_answer = "The corpus does not include national implementing laws."
 
 ## Retrieval scoring
 
-These rules score retrieval in every mode: classic, classic with expansion, agentic and hybrid. The same rules apply to all modes, so their results can be compared.
+These rules score retrieval in every mode, built or planned: classic, classic with expansion, agentic and hybrid. The same rules apply to all modes, so their results can be compared.
 
 ### What is scored
 
@@ -132,7 +134,7 @@ For ranked chunks, take chunks in rank order until the next chunk would exceed t
 | Recall@budget | Share of the question's gold citations found | Main metric |
 | Full recall@budget | 1 if all gold citations are found, else 0 | Matters most for `cross_act` |
 | MRR | 1 divided by the rank of the first chunk that contains a gold block, over the whole ranked list. 0 if no chunk does. | Ranking quality |
-| nDCG@10 | Ranking quality. A chunk is relevant if it contains a block of a gold citation that no higher-ranked chunk contains. The ideal ranking finds one new gold citation at each rank. | Secondary. Not strictly comparable across chunking strategies. |
+| nDCG@10 | Ranking quality. A chunk is relevant if it contains a block of a gold citation that no higher-ranked chunk contains. The ideal ranking finds one new gold citation at each rank. A rank gains at most 1, so when one chunk holds several gold citations, the best possible score is below 1. | Secondary. Not comparable across chunking strategies or expansion levels. Comparable between runs at one level. |
 
 The scorer is `src/regready/score.py`.
 
@@ -147,6 +149,6 @@ Each run reports:
 - Every metric per question type and overall, never only the overall average.
 - The questions that missed, with the gold citations that were not found.
 
-Each run writes a record to `eval/runs/`, which is committed. The record holds the date, the chunking strategy, the retrieval mode, the names and versions of any models, and the results. Failed and dropped approaches are recorded too. `experiments.md` summarises every experiment and why it was kept or dropped. `baselines/` holds frontier model answers, as returned, for comparison with the local system.
+Each run writes a record to `eval/runs/`, which is committed. The record holds the date, the chunking strategy, the retrieval mode, the names and versions of any models, and the results. Failed and dropped approaches are recorded in `experiments.md`, with their run records where they were kept. `experiments.md` summarises every experiment and why it was kept or dropped. `baselines/` holds frontier model answers, as returned, for comparison with the local system.
 
 With the current eval set, one question is worth about 5 percentage points of overall recall, and more within its type. Treat small differences between runs as signs, not proof.

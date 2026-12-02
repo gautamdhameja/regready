@@ -10,8 +10,12 @@ requires-python = ">=3.13"
 dependencies = [
     "bm25s>=0.3.16",
     "docling>=2.137.0",
+    "docling-core>=2.101.1",
     "fastapi>=0.163.1",
+    "huggingface-hub>=1.33.0",
+    "numpy>=2.5.3",
     "openai>=3.52.0",
+    "pydantic>=2.14.0",
     "roman>=5.2",
     "uvicorn>=0.54.0",
 ]

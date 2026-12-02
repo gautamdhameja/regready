@@ -8,8 +8,11 @@ the question, and each query adds its own top chunks to the candidates the
 reranker sees (see retrieve.build).
 
 The model sometimes adds article numbers from its own memory, and they are
-often wrong. A query that names a legal identifier the question does not
-name is dropped, so only the user's identifiers reach keyword search.
+often wrong. A query that names a unit the question does not name, such as
+an article, annex or point, is dropped. Units are compared by kind and
+number, so "Article 29" matches a question that names "Article 29(1)". The
+check finds identifiers written as the acts write them, with a capital
+letter, such as "Annex III".
 
 Uses the LLM server (see generate.py), with thinking off and temperature 0,
 so the same question gives the same queries.
@@ -20,7 +23,7 @@ import json
 from openai import OpenAI
 
 from regready.embed import server_model
-from regready.refs import REFERENCE
+from regready.refs import REFERENCE, read_chain, split_ident
 
 SERVER = "http://127.0.0.1:8083"
 MAX_QUERIES = 3
@@ -39,8 +42,12 @@ SCHEMA: dict[str, object] = {
 }
 
 
-def identifiers(text: str) -> set[str]:
-    return {m.group(0) for m in REFERENCE.finditer(text)}
+def identifiers(text: str) -> set[tuple[str, str]]:
+    """The units a text names, as (kind, number), such as ("article", "29")
+    for "Article 29(1)" and ("point", "a") for "point (a)"."""
+    return {(kind, split_ident(ident)[0] or ident.strip("()"))
+            for m in REFERENCE.finditer(text) for group in read_chain(m.group("chain"))
+            for kind, items in group.items() for item in items for ident in item[1:]}
 
 
 def keep(queries: list[str], question: str) -> list[str]:

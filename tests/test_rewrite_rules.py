@@ -21,3 +21,9 @@ def test_named_units_need_exactly_one_act():
     assert named_units("Article 5 of Regulation (EU) 2016/679") == ["gdpr:article:5:::"]
     assert named_units("Does GDPR Article 15 apply under the Data Act?") == []
     assert named_units("What does Article 22 say?") == []
+
+
+def test_units_are_compared_by_kind_and_number():
+    assert keep(["Article 29 switching charges"], "Under Article 29(1) of the Data Act, can they charge?") == [
+        "Article 29 switching charges"]
+    assert keep(["Article 30 charges"], "Under Article 29(1) of the Data Act, can they charge?") == []

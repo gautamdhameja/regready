@@ -1,9 +1,35 @@
-"""Source links for the chat API, tested without the data or model servers."""
+"""The chat API's response and input rules, tested without the data or model
+servers."""
 
+import pytest
+from pydantic import ValidationError
+
+from regready.api import Question, reply
 from regready.corpus import eurlex_url
+
+PIECES = [{"act": "gdpr", "cite": "gdpr:article:33::1:", "blocks": [1], "words": 9,
+           "text": "GDPR, Article 33(1), Notification\nThe controller shall notify."},
+          {"act": "nis2", "cite": "nis2:annex:I:::", "blocks": [2], "words": 4, "text": "NIS2, Annex I\nSectors."}]
 
 
 def test_links_point_to_the_unit_anchor_in_the_indexed_text():
     assert eurlex_url("gdpr", "article", "33").endswith("CELEX:02016R0679-20160504#art_33")
     assert eurlex_url("ai_act", "annex", "III").endswith("CELEX:02024R1689-20260727#anx_III")
     assert eurlex_url("data_act", "recital", "99").endswith("CELEX:32023R2854#rct_99")
+
+
+def test_reply_numbers_sources_and_marks_the_cited_ones():
+    result = {"abstain": False, "short_answer": "Yes [2].", "answer": "Within 72 hours."}
+    body = reply(result, PIECES, 12.34)
+    assert [(s["n"], s["label"], s["text"], s["cited"]) for s in body["sources"]] == [
+        (1, "GDPR, Article 33(1), Notification", "The controller shall notify.", False),
+        (2, "NIS2, Annex I", "Sectors.", True)]
+    assert body["sources"][1]["url"] == eurlex_url("nis2", "annex", "I")
+    assert body["seconds"] == 12.3
+
+
+def test_questions_are_trimmed_and_must_not_be_empty_or_too_long():
+    assert Question(question="  Who reports?  ").question == "Who reports?"
+    for bad in ("", "   ", "x" * 2001):
+        with pytest.raises(ValidationError):
+            Question(question=bad)

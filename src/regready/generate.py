@@ -29,7 +29,6 @@ import argparse
 import json
 import re
 import time
-from pathlib import Path
 
 from openai import OpenAI
 
@@ -76,8 +75,12 @@ SAMPLING = {
     True: {"temperature": 1.0, "top_p": 0.95, "presence_penalty": 1.5, "top_k": 20},
 }
 
-# [2], or [2(c)(i)] when the model also names a point.
-MARKER = re.compile(r"\[(\d+)(?:\([a-z0-9]+\))*\]")
+# A citation marker: [2], [2(c)(i)] when the model also names a point, or
+# several provisions in one bracket, such as [2(e); 3] or [4, 5]. A point
+# range, such as [7(h)(i)-(iii)], cites one provision.
+CITE = r"\d+(?:\([a-z0-9]+\))*(?:-\([a-z0-9]+\))?"
+MARKER = re.compile(rf"\[{CITE}(?:[;,] ?{CITE})*\]")
+NUMBER = re.compile(r"(?<![(\d])\d+")
 
 
 def prompt(question: str, pieces: list[dict]) -> str:
@@ -85,10 +88,11 @@ def prompt(question: str, pieces: list[dict]) -> str:
     return f"Provisions:\n\n{sources}\n\nQuestion: {question}"
 
 
-def cited(answer: str, pieces: list[dict]) -> tuple[list[dict], list[int]]:
-    """The pieces the answer cites, in order of first citation, and any
-    numbers that match no piece."""
-    numbers = list(dict.fromkeys(int(n) for n in MARKER.findall(answer)))
+def cited(result: dict, pieces: list[dict]) -> tuple[list[dict], list[int]]:
+    """The pieces the short and full answers cite, in order of first
+    citation, and any numbers that match no piece."""
+    text = f"{result['short_answer']}\n{result['answer']}"
+    numbers = list(dict.fromkeys(int(n) for m in MARKER.findall(text) for n in NUMBER.findall(m)))
     valid = [pieces[n - 1] for n in numbers if 1 <= n <= len(pieces)]
     return valid, [n for n in numbers if not 1 <= n <= len(pieces)]
 
@@ -139,7 +143,7 @@ def main() -> None:
         pieces = context(q["question"], find, chunks, units)
         retrieval_seconds = round(time.perf_counter() - started, 1)
         result = answer(client, q["question"], pieces, args.thinking)
-        sources, invalid = cited(result["answer"], pieces)
+        sources, invalid = cited(result, pieces)
         record = {"id": q["id"], "type": q["type"], "question": q["question"],
                   "context": [p["cite"] for p in pieces], "context_words": sum(p["words"] for p in pieces),
                   **result, "cited": [p["cite"] for p in sources], "invalid_markers": invalid,

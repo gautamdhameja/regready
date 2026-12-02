@@ -1,5 +1,8 @@
 """Clean docling JSON into a flat list of items in reading order.
 
+Input:  data/extracted/<name>.json (see extract.py)
+Output: data/cleaned/<name>.jsonl, one item per line
+
 Each item is a dict with these keys:
   label   docling label, such as "section_header", "list_item", "text",
           "footnote", or "table"
@@ -10,10 +13,12 @@ Each item is a dict with these keys:
 Cleaning steps:
   1. Walk the document tree in reading order. Skip page headers, footers
      and stray page stamps.
-  2. Remove consolidation markers (▼B, ▼M1, ►B), soft hyphens and rule
-     lines. Decide footnotes by their marker, not docling's label.
-  3. Join an item that continues a sentence across a page break onto the
-     item before it.
+  2. Remove consolidation markers (▼B, ▼M1, ►C1 ... ◄), soft hyphens and
+     rule lines. Decide footnotes by their marker, not docling's label.
+  3. Join the second line of a footnote, when docling splits it off, onto
+     the footnote.
+  4. Join an item that continues a sentence across a page break onto the
+     item before it, unless it has its own list marker.
 
 Run: uv run python -m regready.clean
 """
@@ -29,7 +34,8 @@ OUT_DIR = Path("data/cleaned")
 
 # Consolidated EUR-Lex texts mark the origin of each passage: ▼B for the
 # original act, ▼M1 for the first amendment, ▼C1 for the first corrigendum.
-MARKER = re.compile(r"[▼►][A-Z]\d*")
+# A corrected passage inside a sentence is wrapped as ►C1 ... ◄.
+MARKER = re.compile(r"[▼►][A-Z]\d*|◄")
 
 # Page stamps that docling correctly moves out of the body. Anything else
 # outside the body may be real content, so it is reported.
@@ -51,6 +57,11 @@ FOOTNOTE = re.compile(r"^\(\s+\d+\s+\)|^\(\*\)")
 
 # Amending articles separate quoted text from its footnotes with a rule line.
 SEPARATOR = re.compile(r"^_{3,}$")
+
+# A footnote that wraps onto a second line can come out as a separate item
+# without a marker. It starts less than half a line, in points, below the
+# footnote. Body text after a footnote starts at least a full line below.
+FOOTNOTE_LINE_GAP = 6
 
 
 def walk(doc: DoclingDocument):
@@ -75,9 +86,12 @@ def clean_text(text: str) -> str:
 def clean(doc: DoclingDocument) -> tuple[list[dict], list[dict]]:
     """Return the cleaned items and the skipped items that need review."""
     items, review = [], []
+    footnote_bottom = None  # bottom of the last item when it is a footnote, from the page top
     for node in walk(doc):
         page = node.prov[0].page_no if node.prov else None
         label = node.label.value
+        size = doc.pages[page].size if page in doc.pages else None
+        box = node.prov[0].bbox.to_top_left_origin(size.height) if size else None
 
         if node.content_layer != ContentLayer.BODY:
             text = getattr(node, "text", "")
@@ -99,13 +113,29 @@ def clean(doc: DoclingDocument) -> tuple[list[dict], list[dict]]:
         elif item["label"] == "footnote":
             item["label"] = "list_item"
 
+        # The second line of the footnote just before, on the same page.
+        if (
+            footnote_bottom is not None
+            and box
+            and items[-1]["page"] == page
+            and item["label"] == "text"
+            and not item["marker"]
+            and 0 <= box.t - footnote_bottom < FOOTNOTE_LINE_GAP
+        ):
+            items[-1]["text"] += " " + text
+            footnote_bottom = box.b
+            continue
+        footnote_bottom = box.b if item["label"] == "footnote" and box else None
+
         # A body item that starts in lower case on a new page continues the
         # sentence from the previous page. Footnotes sit between the two parts.
+        # An item with its own list marker starts a new item.
         previous = next((i for i in reversed(items) if i["label"] != "footnote"), None)
         if (
             previous
             and text[0].islower()
             and item["label"] in ("text", "list_item")
+            and not item["marker"]
             and previous["page"] != page
         ):
             previous["text"] += " " + text
