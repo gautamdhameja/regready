@@ -60,7 +60,7 @@ Rules:
 - The short answer is one plain-language sentence for an engineer or product manager. Start with the key fact, such as yes or no, a deadline or a date, then the main condition it depends on.
 - Do not give legal advice. State what the provisions say."""
 
-SCHEMA = {
+SCHEMA: dict[str, object] = {
     "type": "object",
     "properties": {
         "abstain": {"type": "boolean"},
@@ -111,12 +111,14 @@ def answer(client: OpenAI, question: str, pieces: list[dict], thinking: bool) ->
         extra_body={**sampling, "chat_template_kwargs": {"enable_thinking": thinking}},
         max_tokens=16000,
     )
-    message = response.choices[0].message
+    message, usage = response.choices[0].message, response.usage
+    if message.content is None:
+        raise RuntimeError("The LLM returned no answer text.")
     return {**json.loads(message.content),
             "reasoning": getattr(message, "reasoning_content", None),
             "seconds": round(time.perf_counter() - started, 1),
-            "prompt_tokens": response.usage.prompt_tokens,
-            "completion_tokens": response.usage.completion_tokens}
+            "prompt_tokens": usage.prompt_tokens if usage else None,
+            "completion_tokens": usage.completion_tokens if usage else None}
 
 
 def main() -> None:
@@ -142,7 +144,7 @@ def main() -> None:
                   "context": [p["cite"] for p in pieces], "context_words": sum(p["words"] for p in pieces),
                   **result, "cited": [p["cite"] for p in sources], "invalid_markers": invalid,
                   "retrieval_seconds": retrieval_seconds}
-        record["scores"] = score_answer(q, record["abstain"], sources, units_list)
+        record["scores"] = score_answer(q, result["abstain"], sources, units_list)
         results.append(record)
         print(f"{q['id']} {q['type']:12} abstain={record['abstain']!s:5} {record['seconds']:5.1f}s "
               f"cited={record['cited']} {record['scores']}")

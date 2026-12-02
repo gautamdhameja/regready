@@ -93,13 +93,21 @@ cd web && npm install && npm run dev
 
 Open http://localhost:3000. To use an API on another address, set `REGREADY_API_URL`.
 
-## Run the tests
+## Run the checks
+
+```bash
+uv run ty check
+```
 
 ```bash
 uv run pytest
 ```
 
-The rule tests use small hand-made inputs and need no data. The corpus tests check the real pipeline output and are skipped until `data/` exists.
+```bash
+npm --prefix web run typecheck
+```
+
+[ty](https://docs.astral.sh/ty/) checks the Python types. Warnings fail the check too. The rule tests use small hand-made inputs and need no data. The corpus tests check the real pipeline output and are skipped until `data/` exists. GitHub Actions runs all three checks on every push to `main` and every pull request.
 
 ## Repository layout
 

@@ -29,7 +29,7 @@ PROMPT = """Rewrite the user's question about EU digital regulation (AI Act, GDP
 
 Write 1 to 3 short queries. Cover each distinct part of the question with its own query. Use the words the legislation would use, not the user's words. Name the act if the question names it or it is clear which act applies. Keep any article, annex or recital number the user gives, but never add one the user did not give. Write plain text, without quotes or search operators."""
 
-SCHEMA = {
+SCHEMA: dict[str, object] = {
     "type": "object",
     "properties": {
         "queries": {"type": "array", "items": {"type": "string", "minLength": 1},
@@ -63,4 +63,7 @@ class Rewriter:
             temperature=0, max_tokens=300,
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
-        return keep(json.loads(response.choices[0].message.content)["queries"], question)
+        content = response.choices[0].message.content
+        if content is None:
+            raise RuntimeError("The LLM returned no queries.")
+        return keep(json.loads(content)["queries"], question)

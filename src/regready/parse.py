@@ -66,7 +66,9 @@ Run: uv run python -m regready.parse
 import json
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import roman
 
@@ -195,7 +197,7 @@ class Parser:
 
     def is_next_article(self, number: str) -> bool:
         """True if number follows the current article, such as 61 after 60."""
-        if self.unit != "article":
+        if self.unit != "article" or self.number is None:
             return False
         current, _ = number_key(self.number)
         new, _ = number_key(number)
@@ -383,7 +385,7 @@ def check(records: list[dict]) -> tuple[list[str], list[str]]:
                 notes.append(f"{r['cite']} (seq {r['seq']}): points restart after a subparagraph")
                 seen_points[paragraph_key] = []
             last_point[paragraph_key] = r["point"]
-        steps = [
+        steps: list[tuple[dict, Any, Any, Callable[[str], Any]]] = [
             (seen_units, r["unit"], r["number"], number_key),
             (seen_paragraphs, unit_key, r["paragraph"], number_key),
             (seen_points, paragraph_key, r["point"], lambda p: p),

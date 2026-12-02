@@ -70,6 +70,11 @@ def test_rrf_cuts_to_depth():
     assert len(rrf([[1, 2, 3], [4, 5, 6]], depth=2)) == 2
 
 
+def test_rrf_keeps_first_seen_order_for_ties():
+    # 1 and 3 tie, as do 2 and 4. Ties keep the order documents were first seen.
+    assert rrf([[1, 2], [3, 4]], depth=4) == [1, 3, 2, 4]
+
+
 def test_markers_below_the_piece_level_are_put_back_once():
     from regready.retrieve import marked
     blocks = [{"paragraph": "1", "point": None, "text": "Lead-in:"},

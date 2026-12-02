@@ -86,7 +86,7 @@ def lead_ins(blocks: list[dict]) -> dict[int, list[str]]:
     last_paragraph_block: dict[tuple, str] = {}  # paragraph key -> text
     point_lead: dict[tuple, str | None] = {}  # point key -> lead-in when the point started
     point_first: dict[tuple, dict] = {}  # point key -> first block of the point
-    result = {}
+    result: dict[int, list[str]] = {}
     for b in blocks:
         if b["kind"] == "title":
             continue
@@ -102,7 +102,8 @@ def lead_ins(blocks: list[dict]) -> dict[int, list[str]]:
         if key not in point_first:
             point_first[key] = b
             point_lead[key] = last_paragraph_block.get(key[:5])
-        texts = [point_lead[key]] if point_lead[key] else []
+        lead = point_lead[key]
+        texts = [lead] if lead else []
         if point_first[key] is not b:
             texts.append(point_first[key]["text"])
         result[b["seq"]] = texts

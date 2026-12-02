@@ -42,6 +42,7 @@ Run: uv run python -m regready.refs
 import json
 import re
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 from regready.corpus import ACTS, KEY_BY_NUMBER
@@ -115,6 +116,7 @@ def word_kind(word: str) -> str:
 def split_ident(ident: str) -> tuple[str | None, list[str]]:
     """Split "6(1)(a)" into ("6", ["1", "a"]) and "(2)" into (None, ["2"])."""
     m = re.match(r"^(\d+[a-z]?|[IVXL]+|[A-Z])?(.*)$", ident)
+    assert m is not None  # Both groups are optional, so every string matches.
     return m.group(1), re.findall(r"\(([^)]+)\)", m.group(2))
 
 
@@ -191,7 +193,7 @@ UNIT_KINDS = ("article", "annex", "recital", "chapter")
 PART_KINDS = ("section", "paragraph", "point")
 
 
-def new_group(parts: list[tuple] = ()) -> dict[str, list]:
+def new_group(parts: Iterable[tuple] = ()) -> dict[str, list]:
     group: dict[str, list] = {k: [] for k in UNIT_KINDS + PART_KINDS}
     for kind, ids in parts:
         group[kind].extend(ids)
@@ -272,6 +274,7 @@ def resolve(group: dict, act: str, block: dict, index: Index) -> list[dict] | No
 
     # Which unit numbers, and any paragraph or point written inline: "6(1)(a)".
     part = None
+    items: list[tuple]
     if group["article"]:
         unit, items = "article", group["article"]
     elif group["annex"]:
@@ -280,7 +283,8 @@ def resolve(group: dict, act: str, block: dict, index: Index) -> list[dict] | No
     elif group["recital"]:
         unit, items = "recital", group["recital"]
     elif (group["paragraph"] or group["point"] or group["section"]) and same_act:
-        unit, items = block["unit"], [("one", block["number"])]
+        unit = block["unit"]
+        items = [("one", block["number"])]
         part = group["section"][0][1] if group["section"] else block["part"]
     else:
         return None
@@ -409,7 +413,7 @@ def find_refs_in(text: str, default: str, block: dict, index: Index) -> list[dic
             resolved = [resolve(group, act, block, index) for group in groups]
             status = "resolved" if all(resolved) else "unresolved"
             if status == "resolved":
-                targets = [t for group_targets in resolved for t in group_targets]
+                targets = [t for group_targets in resolved if group_targets for t in group_targets]
         records.append({"seq": block["seq"], "source": block["cite"], "text": m.group().strip(" ,"),
                         "status": status, "targets": targets})
     return records

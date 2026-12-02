@@ -73,8 +73,9 @@ to eval/runs/ (see score.py).
 import argparse
 import json
 import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Callable
+from typing import cast
 from pathlib import Path
 
 import bm25s
@@ -104,8 +105,11 @@ TOKEN_PATTERN = r"(?u)\b\w+\b"
 
 
 def tokenize(texts: list[str]) -> list[list[str]]:
-    return bm25s.tokenize(texts, token_pattern=TOKEN_PATTERN, stopwords=None,
-                          return_ids=False, show_progress=False)
+    # stopwords=[] keeps every word. With return_ids=False, bm25s returns
+    # lists of tokens, though its annotation also allows Tokenized.
+    tokens = bm25s.tokenize(texts, token_pattern=TOKEN_PATTERN, stopwords=[],
+                            return_ids=False, show_progress=False)
+    return cast(list[list[str]], tokens)
 
 
 def bm25_index(texts: list[str]) -> bm25s.BM25:
@@ -123,7 +127,7 @@ def search(index: bm25s.BM25, query: str, depth: int) -> list[int]:
     and scored worse on the eval set (MRR 0.21 against 0.25).
     """
     terms = list(dict.fromkeys(tokenize([query])[0]))
-    ids, scores = index.retrieve([terms], k=min(depth, index.scores["num_docs"]), show_progress=False)
+    ids, scores = index.retrieve([terms], k=min(depth, cast(int, index.scores["num_docs"])), show_progress=False)
     return [int(i) for i, score in zip(ids[0], scores[0]) if score > 0]
 
 
@@ -135,11 +139,11 @@ def rrf(rankings: list[list[int]], depth: int, k: int = RRF_K) -> list[int]:
     are on different scales, never need to be compared. A larger k flattens
     the difference between top and lower ranks.
     """
-    scores: Counter[int] = Counter()
+    scores: defaultdict[int, float] = defaultdict(float)
     for ranking in rankings:
         for rank, doc in enumerate(ranking, start=1):
             scores[doc] += 1 / (k + rank)
-    return [doc for doc, _ in scores.most_common(depth)]
+    return sorted(scores, key=scores.__getitem__, reverse=True)[:depth]
 
 
 def marked(blocks: list[dict], location: dict) -> list[str]:
@@ -322,7 +326,7 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
         if parent:
             for i, c in enumerate(chunks):
                 piece = units.piece(c["parents"]["paragraph"], "paragraph", set())
-                if piece["words"] <= PARENT_WORDS:
+                if piece and piece["words"] <= PARENT_WORDS:
                     texts[i] = piece["text"]
             details["parent"] = {"level": "paragraph", "max_words": PARENT_WORDS}
             name += "+parent"
