@@ -48,3 +48,42 @@ def test_mode_is_classic_by_default_and_must_be_known():
     assert Question(question="Who reports?", mode="hybrid").mode == "hybrid"
     with pytest.raises(ValidationError):
         Question.model_validate({"question": "Who reports?", "mode": "agentic"})
+
+
+def test_each_question_writes_a_trace(monkeypatch):
+    import logging
+
+    from regready import api
+    lines = []
+
+    class Collect(logging.Handler):
+        def emit(self, record):
+            lines.append(record.getMessage())
+
+    handler = Collect()
+    api.log.addHandler(handler)
+    monkeypatch.setattr(api, "state", {"find": None, "chunks": None, "units": None, "client": None, "tools": "tools"})
+    monkeypatch.setattr(api, "context", lambda *args: list(PIECES[:1]))
+
+    def answer(client, question, pieces, thinking, tools):
+        pieces.append(PIECES[1])
+        return {"abstain": False, "short_answer": "Yes [1].", "answer": "See [2] and [7].", "fetched": [PIECES[1]["cite"]],
+                "seconds": 2.0, "prompt_tokens": 100, "completion_tokens": 20}
+
+    monkeypatch.setattr(api, "answer", answer)
+    try:
+        body = api.ask(api.Question(question="Who   reports\na breach?", mode="hybrid"))
+    finally:
+        api.log.removeHandler(handler)
+    assert lines[0] == "Question (hybrid): Who reports a breach?"
+    assert lines[1].startswith("  Retrieved 1 provision, 9 words, in ")
+    assert lines[2:5] == ["  Looked up: NIS2 Annex I",
+                          "  Answered in 2.0 s. Cites: GDPR Article 33(1); NIS2 Annex I",
+                          "  Citation numbers that match no provision: 7"]
+    assert lines[5].startswith("  Tokens: 100 in, 20 out. Total ")
+    assert [s["looked_up"] for s in body["sources"]] == [False, True]
+
+
+def test_long_questions_are_cut_in_the_trace():
+    from regready.api import short
+    assert short("x" * 100) == "x" * 79 + "…"

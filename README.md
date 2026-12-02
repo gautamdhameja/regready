@@ -76,7 +76,7 @@ To start the three model servers, the API and the app with one command:
 scripts/run-local.sh
 ```
 
-The script checks that llama.cpp, uv and Node.js are installed and that the pipeline has built `data/`. It downloads the models on the first run, waits for each service to be ready, and writes logs to `data/logs/`. Press Ctrl-C to stop everything.
+The script checks that llama.cpp, uv and Node.js are installed and that the pipeline has built `data/`. It downloads the models on the first run, waits for each service to be ready, and writes logs to `data/logs/`. Once everything is up, it shows the API log in the terminal, with a trace of each question: what retrieval found, what the model looked up, the citations, the time and the token counts. Press Ctrl-C to stop everything.
 
 To start them one at a time instead, start the three model servers first, then the API:
 

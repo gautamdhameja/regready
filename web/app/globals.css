@@ -10,8 +10,10 @@
   color-scheme: light;
 }
 
+/* Dark colors follow the system setting, unless the theme switch in the
+   top bar chose one: it sets data-theme on <html>. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #16181d;
     --ink: #e7e9ee;
     --slate: #9097a6;
@@ -21,6 +23,17 @@
     --amber: #e0a85a;
     color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --paper: #16181d;
+  --ink: #e7e9ee;
+  --slate: #9097a6;
+  --rule: #2c3039;
+  --blue: #9db3ff;
+  --mark: #232a45;
+  --amber: #e0a85a;
+  color-scheme: dark;
 }
 
 * {
@@ -120,6 +133,28 @@ nav a:hover {
 .restart:hover {
   border-color: var(--blue);
   color: var(--blue);
+}
+
+.theme {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--slate);
+  cursor: pointer;
+}
+
+.theme:hover {
+  color: var(--blue);
+}
+
+.theme svg {
+  width: 18px;
+  height: 18px;
 }
 
 .restart:disabled {

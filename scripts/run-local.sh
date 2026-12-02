@@ -8,8 +8,9 @@
 #   3000  chat front end (web/)
 #
 # The models download from Hugging Face on the first run (about 25 GB) and
-# use about 30 GB of memory together. Logs go to data/logs/. Press Ctrl-C to
-# stop everything.
+# use about 30 GB of memory together. Logs go to data/logs/. Once everything
+# is up, the API log is also shown here, with a trace of each question.
+# Press Ctrl-C to stop everything.
 #
 # Run: scripts/run-local.sh
 
@@ -61,7 +62,7 @@ model() {
 # Wait until url answers, or stop if the process behind it has died.
 wait_for() {
   local name=$1 url=$2 pid=$3 log=$4
-  echo "Waiting for $name..."
+  echo "Waiting for $name."
   until curl -sf "$url" >/dev/null; do
     if ! kill -0 "$pid" 2>/dev/null; then
       echo "$name failed to start. Last lines of $log:" >&2
@@ -72,7 +73,7 @@ wait_for() {
   done
 }
 
-echo "Checking models (the first run downloads them)..."
+echo "Checking models. The first run downloads them."
 EMBEDDING=$(model Qwen/Qwen3-Embedding-4B-GGUF Qwen3-Embedding-4B-Q8_0.gguf)
 RERANKER=$(model ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF qwen3-reranker-0.6b-q8_0.gguf)
 LLM=$(model ggml-org/Qwen3.6-35B-A3B-GGUF Qwen3.6-35B-A3B-Q4_K_M.gguf)
@@ -95,11 +96,14 @@ uv run uvicorn regready.api:app --host 127.0.0.1 --port 8000 >"$LOGS/api.log" 2>
 wait_for "API" http://127.0.0.1:8000/docs $! "$LOGS/api.log"
 
 if [ ! -d web/node_modules ]; then
-  echo "Installing the front end's packages..."
+  echo "Installing the front end's packages."
   pnpm --dir web install --frozen-lockfile >"$LOGS/pnpm-install.log" 2>&1
 fi
 pnpm --dir web dev >"$LOGS/web.log" 2>&1 &
 wait_for "chat front end" http://127.0.0.1:3000 $! "$LOGS/web.log"
 
 echo "Ready: open http://localhost:3000. Press Ctrl-C to stop."
+echo "Chat activity from the API log ($LOGS/api.log) follows."
+# Shows each question's trace lines, and any API errors, as they happen.
+tail -n 0 -F "$LOGS/api.log" &
 wait

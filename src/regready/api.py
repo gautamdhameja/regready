@@ -22,12 +22,18 @@ Response:
   mode                            the mode that answered
   seconds                         time to retrieve and answer
 
+Each question writes trace lines to the log: the question and mode, what
+retrieval found, what the model looked up, and the answer's citations,
+time and token counts.
+
 The embedding, reranker and LLM servers must be running (see README.md).
 
 Run: uv run uvicorn regready.api:app --port 8000
 """
 
 import json
+import logging
+import sys
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -42,6 +48,16 @@ from regready.generate import (GROUPS, LEVEL, LINKS, LOOKUP, PARENT, RERANK, RET
                                answer, cited, context)
 from regready.retrieve import CHUNKS, Units, build, expand
 from regready.score import load_units
+from regready.sheet import provision
+
+# Trace lines for each question, on stderr next to uvicorn's own lines.
+log = logging.getLogger("regready.api")
+log.setLevel(logging.INFO)
+log.propagate = False
+if not log.handlers:
+    _handler = logging.StreamHandler(sys.stderr)
+    _handler.setFormatter(logging.Formatter("%(asctime)s  %(message)s", datefmt="%H:%M:%S"))
+    log.addHandler(_handler)
 
 # Filled at startup, so importing this module needs no data or servers.
 state: dict = {}
@@ -84,11 +100,37 @@ def reply(result: dict, pieces: list[dict], seconds: float, retrieved: int | Non
             "mode": mode, "seconds": round(seconds, 1)}
 
 
+def short(text: str, length: int = 80) -> str:
+    """Text on one line, cut to length."""
+    text = " ".join(text.split())
+    return text if len(text) <= length else text[: length - 1] + "…"
+
+
+def names(cites: list[str]) -> str:
+    return "; ".join(provision(cite) for cite in cites) or "none"
+
+
 @app.post("/api/ask")
 def ask(q: Question) -> dict:
     started = time.perf_counter()
+    log.info("Question (%s): %s", q.mode, short(q.question))
     pieces = context(q.question, state["find"], state["chunks"], state["units"])
     retrieved = len(pieces)
+    log.info("  Retrieved %d %s, %d words, in %.1f s", retrieved, "provision" if retrieved == 1 else "provisions",
+             sum(p["words"] for p in pieces), time.perf_counter() - started)
     tools = state["tools"] if q.mode == "hybrid" else None
-    result = answer(state["client"], q.question, pieces, thinking=False, tools=tools)
+    try:
+        result = answer(state["client"], q.question, pieces, thinking=False, tools=tools)
+    except Exception:
+        log.exception("  Failed after %.1f s", time.perf_counter() - started)
+        raise
+    if tools is not None:
+        log.info("  Looked up: %s", names(result.get("fetched", [])))
+    sources, invalid = cited(result, pieces)
+    log.info("  Answered in %.1f s%s. Cites: %s", result["seconds"], ", abstained" if result["abstain"] else "",
+             names([p["cite"] for p in sources]))
+    if invalid:
+        log.info("  Citation numbers that match no provision: %s", ", ".join(map(str, invalid)))
+    log.info("  Tokens: %d in, %d out. Total %.1f s", result["prompt_tokens"], result["completion_tokens"],
+             time.perf_counter() - started)
     return reply(result, pieces, time.perf_counter() - started, retrieved, q.mode)
