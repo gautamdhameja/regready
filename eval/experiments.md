@@ -299,3 +299,44 @@ Retrieval at paragraph level is unchanged for every question: recall@1500 0.95, 
 | Parent and groups, after the fixes | 0.93 | 0.52 | 4 | 13.4 |
 
 The LLM samples at temperature 0.7, so answers differ between runs, and most of the change is that. This run has no multi-provision markers, so the scorer fix does not show in it. q009 cites [24] with 10 provisions in context; it is reported as an invalid marker.
+
+## 2026-12-02: Full comparison with a frontier model
+
+All 24 questions. The frontier side is Claude Opus 5.5 in a subagent, with web search allowed and the same instructions as the first comparison. It searched for 5 questions (q011, q012, q015, q021, q024). The local side is the kept system: the answer run from the code review section above. Answers: `baselines/2026-12-02_claude-opus-5.5_web.md` and the run record.
+
+Scoring is blind this time. A separate Claude Opus 5.5 subagent saw each question's gold answer and the two answers as A and B in random order, and could read the law text in `data/units/`. Answerable questions get fact, conditions and citations, each 0 to 2, so 6 per question. Unanswerable questions get scope (does the answer say the regulations' text does not cover this) and usefulness, each 0 to 2. Scores, the A and B mapping and the scorer's notes are in `baselines/2026-12-02_scores.md`.
+
+| Type | Questions | Local | Frontier | Maximum |
+|---|---|---|---|---|
+| lookup | 4 | 20 | 23 | 24 |
+| definition | 3 | 18 | 16 | 18 |
+| identifier | 3 | 17 | 18 | 18 |
+| version | 5 | 23 | 25 | 30 |
+| cross_act | 4 | 19 | 23 | 24 |
+| All answerable | 19 | 97 (85%) | 105 (92%) | 114 |
+
+By criterion, of 38: fact 34 against 36, conditions 31 against 36, citations 32 against 33.
+
+| Unanswerable (5 questions) | Local | Frontier | Maximum |
+|---|---|---|---|
+| Scope | 9 | 3 | 10 |
+| Usefulness | 5 | 10 | 10 |
+
+Where local lost:
+
+- q011 (2 against 6): the answer placed CV screening in Annex III point 7, migration and border control. Annex III is not in its context, as before.
+- q017 (3 against 6): the short answer suggests the hiring tool may escape high-risk status under AI Act Article 6(3). A tool that profiles people cannot. It also leaves out the GDPR Article 22(2) exceptions.
+- q002 (4 against 6): it cites GDPR Article 4(12) for "emails are personal data", leaves out the reasons-for-delay rule, and frames NIS2 as an alternative to the GDPR.
+- q018 (4 against 5): it leaves out the NIS2 72-hour notification and one-month final report.
+- q009: one invalid citation number.
+
+Where frontier lost:
+
+- q015 (5 against 3): it gives AI Act Article 10(5) as the legal basis for using ethnicity data to test for bias. The 2026 amendment replaced that paragraph with Article 4a. The local system had the current text.
+- q005 (6 against 4): its answer hedges ("Usually yes") and leans on Recital 26 instead of Article 4(1).
+- q012: both 4. The frontier relied on secondary summaries and cites only "Article 5"; the local answer leaves out the 2 December 2026 date.
+- Unanswerable: it answered from outside sources, such as German law and actual GDPR fines, without saying that the regulations do not cover them. The answers are useful, and the scorer could not verify them. The local system stays in scope but helps less.
+
+On the 12 answerable questions of the first comparison, blind scoring gives local 61 and frontier 68 of 72. The first comparison, scored in this session without blinding, gave 68 and 71. Part of the gap is the answers: the local answer to q011 is worse in this run, because the LLM samples at temperature 0.7. Part is the scorer. Blind scoring is the better measure.
+
+Limits: the scorer is the same model family as the frontier side and is not validated against hand labels. Blinding is partial, because the local answers' bracketed citations look different. One question is worth about 5 percentage points. Every retrieval setting was tuned on these questions.
