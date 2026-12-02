@@ -15,7 +15,7 @@ Next: hand labels to validate the Claude judge (`eval/labels/`), review of the h
 - Python 3.13 or later
 - [uv](https://docs.astral.sh/uv/)
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) for the local models, such as `brew install llama.cpp`
-- Node.js 24 or later, for the chat front end
+- Node.js 24 or later and [pnpm](https://pnpm.io/installation), for the chat front end
 
 Install the dependencies:
 
@@ -87,7 +87,7 @@ uv run uvicorn regready.api:app --port 8000
 Then, in another terminal, the app:
 
 ```bash
-cd web && npm install && npm run dev
+cd web && pnpm install && pnpm dev
 ```
 
 Open http://localhost:3000. To use an API on another address, set `REGREADY_API_URL`.
@@ -103,7 +103,7 @@ uv run pytest
 ```
 
 ```bash
-npm --prefix web run typecheck
+pnpm --dir web typecheck
 ```
 
 [ty](https://docs.astral.sh/ty/) checks the Python types. Warnings fail the check too. The rule tests use small hand-made inputs and need no data. The corpus tests check the real pipeline output and are skipped until `data/` exists. GitHub Actions runs all three checks on every push to `main` and every pull request.

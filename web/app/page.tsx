@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, MouseEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, MouseEvent, useEffect, useRef, useState } from "react";
 import Markdown, { Components } from "react-markdown";
 
 // The response of POST /api/ask. See src/regready/api.py.
@@ -43,6 +43,34 @@ function savedMode(): Mode {
   } catch {
     return "classic";
   }
+}
+
+// The indexed texts. Same as corpus.md.
+const ACTS = [
+  { name: "AI Act", reference: "Regulation (EU) 2024/1689", version: "Consolidated, 27 July 2026" },
+  { name: "GDPR", reference: "Regulation (EU) 2016/679", version: "Consolidated, 4 May 2016" },
+  { name: "DORA", reference: "Regulation (EU) 2022/2554", version: "As published, 27 December 2022" },
+  { name: "NIS2", reference: "Directive (EU) 2022/2555", version: "As published, 27 December 2022" },
+  { name: "Data Act", reference: "Regulation (EU) 2023/2854", version: "As published, 22 December 2023" },
+];
+
+const REPO = "https://github.com/gautamdhameja/regready";
+
+// The regready mark: two lowercase r's, side by side, in a box. Same drawing
+// as app/icon.svg, the favicon.
+function Mark() {
+  return (
+    <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="#1f3a93" />
+      <path
+        d="M9.5 23V11.5M9.5 15.5C9.5 12.8 11.3 11.5 14 11.5M18.5 23V11.5M18.5 15.5C18.5 12.8 20.3 11.5 23 11.5"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 const UNREACHABLE = "Could not reach the API. Start it with scripts/run-local.sh.";
@@ -151,6 +179,7 @@ function Answer({ reply, id }: { reply: Reply; id: number }) {
 export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<Mode>("classic");
   useEffect(() => setMode(savedMode()), []);
@@ -199,68 +228,147 @@ export default function Chat() {
     setBusy(false);
   }
 
+  // The question box grows with its text, up to the height set in CSS.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // Empty, it keeps its one-row height. Measuring then can catch the box
+    // before the stylesheet loads, when it is narrow and tall.
+    el.style.height = "";
+    if (!input) return;
+    el.style.height = `${el.scrollHeight}px`;
+  }, [input]);
+
   function submit(event: FormEvent) {
     event.preventDefault();
     ask(input);
   }
 
+  // Enter sends the question. Shift-Enter starts a new line.
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      ask(input);
+    }
+  }
+
   return (
-    <main>
-      <header>
-        <h1>regready</h1>
-        <p>Answers from the AI Act, GDPR, DORA, NIS2 and the Data Act, with the provisions they come from.</p>
+    <>
+      <header className="bar">
+        <div className="bar-inner">
+          <a className="brand" href="/" aria-label="regready, start over">
+            <Mark />
+            <span className="wordmark">regready</span>
+          </a>
+          <nav aria-label="Site">
+            {messages.length > 0 && (
+              <button type="button" className="restart" onClick={() => setMessages([])} disabled={busy}>
+                New chat
+              </button>
+            )}
+            <a href={REPO} target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+          </nav>
+        </div>
       </header>
 
-      {messages.length === 0 && (
-        <section className="examples" aria-label="Example questions">
-          <p>Ask in your own words, or try one of these:</p>
-          <ul>
-            {EXAMPLES.map((example) => (
-              <li key={example}>
-                <button type="button" onClick={() => ask(example)}>
-                  {example}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <main>
+        {messages.length === 0 && (
+          <section className="intro">
+            <h1>Find the provisions that answer your question</h1>
+            <p>
+              Ask about your product or situation in plain language. Each answer cites the articles it comes from,
+              and links to them on EUR-Lex. Each question is answered on its own.
+            </p>
+            <details className="acts">
+              <summary>Five EU regulations, searched in full</summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Act</th>
+                    <th scope="col">Reference</th>
+                    <th scope="col">Text used</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ACTS.map((act) => (
+                    <tr key={act.name}>
+                      <th scope="row">{act.name}</th>
+                      <td>{act.reference}</td>
+                      <td>{act.version}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p>
+                The AI Act text includes the 2026 Digital Omnibus amendments. National laws, guidance and court
+                rulings are not covered.
+              </p>
+            </details>
+          </section>
+        )}
 
-      {messages.map((m) => (
-        <article key={m.id} ref={m.id === messages.length - 1 ? last : undefined}>
-          <h2 className="question">{m.question}</h2>
-          {/* Tells screen readers when the answer arrives. */}
-          <div aria-live="polite">
-            {m.reply && <Answer reply={m.reply} id={m.id} />}
-            {m.error && <p className="notice">{m.error}</p>}
-            {!m.reply && !m.error && (
-              <p className="meta waiting">{WAIT[m.mode]}</p>
-            )}
+        {messages.length === 0 && (
+          <section className="examples" aria-label="Example questions">
+            <p>Ask in your own words, or try one of these:</p>
+            <ul>
+              {EXAMPLES.map((example) => (
+                <li key={example}>
+                  <button type="button" onClick={() => ask(example)}>
+                    {example}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {messages.map((m) => (
+          <article key={m.id} ref={m.id === messages.length - 1 ? last : undefined}>
+            <h2 className="question">{m.question}</h2>
+            {/* Tells screen readers when the answer arrives. */}
+            <div aria-live="polite">
+              {m.reply && <Answer reply={m.reply} id={m.id} />}
+              {m.error && <p className="notice">{m.error}</p>}
+              {!m.reply && !m.error && (
+                <p className="meta waiting">{WAIT[m.mode]}</p>
+              )}
+            </div>
+          </article>
+        ))}
+
+        <form onSubmit={submit}>
+          <div className="composer">
+            <textarea
+              ref={box}
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder="Ask about your product or situation"
+              aria-label="Question"
+            />
+            <div className="composer-row">
+              <label
+                className="switch"
+                title="Finds more of what an answer depends on, such as an annex point. Takes about three times as long."
+              >
+                <input type="checkbox" checked={mode === "hybrid"} onChange={(e) => changeMode(e.target.checked)} />
+                <span className="track" aria-hidden="true" />
+                Look up missing provisions
+                <span className="cost">slower</span>
+              </label>
+              <button type="submit" className="send" disabled={busy || !input.trim()} aria-label="Ask">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" />
+                </svg>
+              </button>
+            </div>
           </div>
-        </article>
-      ))}
-
-      <form onSubmit={submit}>
-        <div className="field">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about your product or situation"
-            aria-label="Question"
-          />
-          <button type="submit" disabled={busy || !input.trim()}>
-            Ask
-          </button>
-        </div>
-        <div className="options">
-          <label>
-            <input type="checkbox" checked={mode === "hybrid"} onChange={(e) => changeMode(e.target.checked)} />
-            Look up missing provisions
-          </label>
-          <span>Finds more of what an answer depends on, such as an annex point. Takes about three times as long.</span>
-        </div>
-        <p>Each question is answered on its own. This is not legal advice.</p>
-      </form>
-    </main>
+          <footer>Not legal advice. Answers come from local models and can be wrong: check the cited text.</footer>
+        </form>
+      </main>
+    </>
   );
 }

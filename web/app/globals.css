@@ -38,7 +38,7 @@ body {
 main {
   max-width: calc(var(--measure) + 32px);
   margin: 0 auto;
-  padding: 56px 16px 220px;
+  padding: 48px 16px 240px;
 }
 
 a {
@@ -51,22 +51,137 @@ a {
   outline-offset: 2px;
 }
 
-/* Header and examples */
+/* Top bar */
 
-header h1 {
-  margin: 0;
-  font-size: 1.25rem;
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: calc(var(--measure) + 32px);
+  height: 56px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+.wordmark {
+  font-size: 1.0625rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
-header p {
-  margin: 4px 0 0;
+nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 0.9375rem;
+}
+
+nav a {
+  color: var(--slate);
+  text-decoration: none;
+}
+
+nav a:hover {
+  color: var(--blue);
+}
+
+.restart {
+  padding: 6px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.restart:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.restart:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Intro and examples, shown before the first question */
+
+.intro h1 {
+  margin: 0;
+  font: 600 2rem/1.2 var(--font-serif), Georgia, serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.intro > p {
+  margin: 12px 0 0;
+  color: var(--slate);
+}
+
+.acts {
+  margin-top: 20px;
+  font-size: 0.9375rem;
+}
+
+.acts summary {
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.acts table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.acts th,
+.acts td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.acts thead th {
+  color: var(--slate);
+  font-weight: 500;
+}
+
+.acts tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.acts p {
+  margin: 12px 0 0;
   color: var(--slate);
 }
 
 .examples {
-  margin-top: 48px;
+  margin-top: 40px;
 }
 
 .examples p {
@@ -287,80 +402,143 @@ form {
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 24px 16px 12px;
-  background: linear-gradient(to bottom, transparent, var(--paper) 24px);
+  padding: 0 16px 10px;
+  /* Fades the answers out behind the box instead of a hard edge. */
+  background: linear-gradient(to bottom, transparent, var(--paper) 28px);
 }
 
-.field {
-  display: flex;
+.composer {
   max-width: var(--measure);
-  margin: 0 auto;
-  border-bottom: 2px solid var(--ink);
+  margin: 28px auto 0;
+  padding: 12px 12px 10px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
   background: var(--paper);
+  box-shadow: 0 6px 24px rgb(26 29 36 / 0.08);
 }
 
-.field:focus-within {
+.composer:focus-within {
   border-color: var(--blue);
 }
 
-.field input {
-  flex: 1;
-  min-width: 0;
-  padding: 12px 0;
+textarea {
+  display: block;
+  width: 100%;
+  max-height: 168px;
+  padding: 2px 0;
   border: 0;
   outline: none;
   background: none;
   color: var(--ink);
   font: inherit;
+  line-height: 1.5;
+  resize: none;
 }
 
-input::placeholder {
+/* The box's border shows focus instead. */
+textarea:focus-visible {
+  outline: none;
+}
+
+textarea::placeholder {
   color: var(--slate);
 }
 
-.field button {
-  padding: 0 0 0 16px;
-  border: 0;
-  background: none;
-  color: var(--blue);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.field button:disabled {
-  color: var(--slate);
-  opacity: 0.6;
-  cursor: default;
-}
-
-.options {
+.composer-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  max-width: var(--measure);
-  margin: 10px auto 0;
-  font-size: 0.875rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
 }
 
-.options label {
+/* The hybrid mode switch. A real checkbox, drawn as a track and knob. */
+.switch {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--ink);
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
-.options input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--blue);
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
 }
 
-.options span {
+.track {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--rule);
+  transition: background 0.15s;
+}
+
+.track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .track {
+  background: var(--blue);
+}
+
+.switch input:checked + .track::after {
+  transform: translateX(12px);
+}
+
+.switch input:focus-visible + .track {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.cost {
   color: var(--slate);
+}
+
+.send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.send svg {
+  width: 18px;
+  height: 18px;
+}
+
+.send:disabled {
+  background: var(--rule);
+  color: var(--slate);
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .track::after {
+    transition: none;
+  }
 }
 
 .tag {
@@ -370,9 +548,43 @@ input::placeholder {
   white-space: nowrap;
 }
 
-form p {
+form footer {
   max-width: var(--measure);
   margin: 8px auto 0;
   color: var(--slate);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .intro h1 {
+    font-size: 1.625rem;
+  }
+
+  .acts thead {
+    display: none;
+  }
+
+  .acts tr {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .acts th,
+  .acts td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .cost {
+    display: none;
+  }
+}
+
+/* Keeps scrolled-to answers and sources clear of the top bar. */
+article,
+li[id] {
+  scroll-margin-top: 72px;
 }

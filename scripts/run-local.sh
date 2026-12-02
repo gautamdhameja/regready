@@ -25,7 +25,8 @@ need() {
 }
 need llama-server "Install llama.cpp, for example with: brew install llama.cpp"
 need uv "Install uv: https://docs.astral.sh/uv/"
-need npm "Install Node.js 24 or later: https://nodejs.org"
+need node "Install Node.js 24 or later: https://nodejs.org"
+need pnpm "Install pnpm: https://pnpm.io/installation"
 need curl "Install curl."
 if [ "$missing" = 1 ]; then
   exit 1
@@ -95,9 +96,9 @@ wait_for "API" http://127.0.0.1:8000/docs $! "$LOGS/api.log"
 
 if [ ! -d web/node_modules ]; then
   echo "Installing the front end's packages..."
-  npm --prefix web ci >"$LOGS/npm-install.log" 2>&1
+  pnpm --dir web install --frozen-lockfile >"$LOGS/pnpm-install.log" 2>&1
 fi
-npm --prefix web run dev >"$LOGS/web.log" 2>&1 &
+pnpm --dir web dev >"$LOGS/web.log" 2>&1 &
 wait_for "chat front end" http://127.0.0.1:3000 $! "$LOGS/web.log"
 
 echo "Ready: open http://localhost:3000. Press Ctrl-C to stop."
