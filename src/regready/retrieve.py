@@ -43,6 +43,19 @@ the reranker and merged in by score. A question about "the rules for
 high-risk systems" retrieves Article 6(2), which cites Annex III, where the
 answer is.
 
+Parent reranking (--parent, with --rerank) gives the reranker each chunk's
+paragraph instead of the chunk, if the paragraph has at most PARENT_WORDS
+words. Longer paragraphs, such as the definitions articles, would dilute
+the chunk's match, so those chunks are reranked as they are.
+
+Groups (--groups, with --rerank) rerank each chunk together with the
+provisions it cites, up to CITED_WORDS words of cited text (see
+cited_pieces). Many provisions mean little alone: DORA Article 1(2) says
+DORA is a sector-specific act "for the purposes of Article 4 of Directive
+(EU) 2022/2555". Scored with NIS2 Article 4 appended, it matches a question
+about which act a bank reports under. The cited chunks follow their chunk
+in the ranking, so the context keeps the group together.
+
 Named lookup (--lookup) puts the chunks of any article, annex or recital
 the question names first, in document order. It works only when the
 question names exactly one act, such as "Article 21 of NIS2" or "GDPR
@@ -52,7 +65,7 @@ Run: uv run python -m regready.retrieve bm25
      uv run python -m regready.retrieve dense
      uv run python -m regready.retrieve hybrid
      uv run python -m regready.retrieve hybrid --rerank 50
-     uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup --links 5
+     uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup --links 5 --parent --groups
 Each run scores every expansion level and writes one run record per level
 to eval/runs/ (see score.py).
 """
@@ -69,7 +82,7 @@ import bm25s
 from regready.chunk import label, lead_ins, parents
 from regready.corpus import ACTS, KEY_BY_NUMBER, NAME_BY_KEY
 from regready.embed import VECTORS_DIR, DenseIndex, server_model
-from regready.parse import LOCATION
+from regready.parse import LOCATION, make_cite
 from regready.refs import ACT_MENTION, OUT_DIR as REFS_DIR, REFERENCE, read_chain, split_ident
 from regready.rerank import Reranker, by_score
 from regready.rewrite import MAX_QUERIES, PROMPT, Rewriter
@@ -80,6 +93,8 @@ LEVELS = ("chunk", "point", "paragraph", "article")
 DEPTH = 100  # chunks retrieved per question
 RRF_K = 60  # Cormack, Clarke and Buettcher, SIGIR 2009
 REWRITE_DEPTH = 10  # candidates each rewritten query adds
+PARENT_WORDS = 400  # longest paragraph reranked in place of its chunk
+CITED_WORDS = 400  # most cited text reranked together with a chunk
 ACT_NAME = re.compile(r"\b(" + "|".join(re.escape(name) for name in NAME_BY_KEY.values()) + r")\b")
 KEY_BY_NAME = {name: key for key, name in NAME_BY_KEY.items()}
 K1, B = 1.2, 0.75
@@ -188,6 +203,35 @@ def expand(chunks: list[dict], level: str, units: Units) -> list[dict]:
     return pieces
 
 
+def cited_pieces(chunks: list[dict], units: Units, refs: list[dict]) -> dict[int, list[dict]]:
+    """The provisions each chunk cites, as pieces, in order of reference.
+
+    A piece is the cited point, paragraph or whole unit. Pieces that hold
+    the chunk's own blocks are left out. Pieces are taken in order while
+    their words fit in CITED_WORDS, so a reference to a long annex adds
+    nothing.
+    """
+    chunk_of = {(c["act"], seq): i for i, c in enumerate(chunks) for seq in c["blocks"]}
+    cited: dict[int, list[dict]] = {}
+    for ref in refs:
+        source = chunk_of.get((ref["source"].split(":")[0], ref["seq"]))
+        if ref["status"] != "resolved" or source is None:
+            continue
+        own = {(chunks[source]["act"], seq) for seq in chunks[source]["blocks"]}
+        for target in ref["targets"]:
+            if "unit" not in target:
+                continue  # a chapter
+            level = "point" if target["point"] else "paragraph" if target["paragraph"] else "article"
+            piece = units.piece(make_cite(*(target[k] for k in LOCATION)), level, set())
+            if not piece or own & {(piece["act"], seq) for seq in piece["blocks"]}:
+                continue
+            taken = cited.get(source, [])
+            if piece["cite"] not in {p["cite"] for p in taken} and \
+                    sum(p["words"] for p in taken) + piece["words"] <= CITED_WORDS:
+                cited[source] = [*taken, piece]
+    return cited
+
+
 class Links:
     """Chunks linked by resolved cross-references, in both directions."""
 
@@ -230,7 +274,8 @@ def named_units(question: str) -> list[str]:
 
 
 def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False,
-          lookup: bool = False, links: int = 0) -> tuple[Callable[[str], list[int]], dict, str]:
+          lookup: bool = False, links: int = 0, parent: bool = False,
+          groups: bool = False) -> tuple[Callable[[str], list[int]], dict, str]:
     """A search function for the retriever, the settings that describe it,
     and a short name for run records, such as "hybrid+rerank20".
 
@@ -238,10 +283,12 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
     first. With rerank > 0, the top rerank chunks are reordered by the
     reranker. rewrite adds candidates from rewritten queries before
     reranking. links adds the chunks linked to the top links reranked
-    chunks. lookup puts the chunks of named units first.
+    chunks. parent reranks each chunk as its paragraph. groups reranks each
+    chunk together with the provisions it cites and puts those right after
+    it. lookup puts the chunks of named units first.
     """
-    if (rewrite or links) and not rerank:
-        raise ValueError("rewrite and links need rerank: the reranker orders the added candidates")
+    if (rewrite or links or parent or groups) and not rerank:
+        raise ValueError("rewrite, links, parent and groups need rerank")
     details = {}
     if retriever in ("bm25", "hybrid"):
         index = bm25_index([c["text"] for c in chunks])
@@ -268,15 +315,33 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
         details["rerank"] = {"model": reranker.model, "candidates": rerank}
         name += f"+rerank{rerank}"
         first_stage = find
+        blocks = load_units([act.key for act in ACTS])
+        refs = [json.loads(line) for act in ACTS for line in open(REFS_DIR / f"{act.key}.jsonl")]
+        units = Units(blocks)
         texts = [c["text"] for c in chunks]
+        if parent:
+            for i, c in enumerate(chunks):
+                piece = units.piece(c["parents"]["paragraph"], "paragraph", set())
+                if piece["words"] <= PARENT_WORDS:
+                    texts[i] = piece["text"]
+            details["parent"] = {"level": "paragraph", "max_words": PARENT_WORDS}
+            name += "+parent"
+        cited_chunks: dict[int, list[int]] = {}
+        if groups:
+            chunk_of = {(c["act"], seq): i for i, c in enumerate(chunks) for seq in c["blocks"]}
+            for i, pieces in cited_pieces(chunks, units, refs).items():
+                texts[i] += "\n\nCited:\n" + "\n\n".join(p["text"] for p in pieces)
+                cited_chunks[i] = list(dict.fromkeys(chunk_of[p["act"], seq] for p in pieces
+                                                     for seq in p["blocks"] if (p["act"], seq) in chunk_of))
+            details["groups"] = {"direction": "cited", "max_cited_words": CITED_WORDS}
+            name += "+groups"
 
         rewriter = Rewriter() if rewrite else None
         if rewriter:
             details["rewrite"] = {"model": rewriter.model, "prompt": PROMPT, "max_queries": MAX_QUERIES,
                                   "depth": REWRITE_DEPTH, "temperature": 0}
             name += "+rewrite"
-        refs = [json.loads(line) for act in ACTS for line in open(REFS_DIR / f"{act.key}.jsonl")]
-        graph = Links(chunks, load_units([act.key for act in ACTS]), refs) if links else None
+        graph = Links(chunks, blocks, refs) if links else None
         if graph:
             details["links"] = {"top": links, "directions": "cited and citing", "source": "data/refs"}
             name += f"+links{links}"
@@ -290,7 +355,9 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
             if graph:
                 linked = [j for i in by_score(scores)[:links] for j in graph.linked(i) if j not in scores]
                 scores |= reranker.score_ids(query, list(dict.fromkeys(linked)), texts)
-            return by_score(scores) + [i for i in candidates if i not in scores]
+            ranked = [j for i in by_score(scores) for j in [i, *cited_chunks.get(i, [])]]
+            ranked = list(dict.fromkeys(ranked))
+            return ranked + [i for i in candidates if i not in set(ranked)]
 
     if lookup:
         by_unit = defaultdict(list)
@@ -316,11 +383,15 @@ def main() -> None:
     parser.add_argument("--lookup", action="store_true", help="put the units the question names first")
     parser.add_argument("--links", type=int, default=0, metavar="N",
                         help="add chunks linked by cross-references to the top N reranked chunks")
+    parser.add_argument("--parent", action="store_true", help="rerank each chunk as its paragraph")
+    parser.add_argument("--groups", action="store_true",
+                        help="rerank each chunk with the provisions it cites, and keep them together")
     args = parser.parse_args()
     retriever = args.retriever
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    find, details, name = build(retriever, args.rerank, chunks, args.rewrite, args.lookup, args.links)
+    find, details, name = build(retriever, args.rerank, chunks, args.rewrite, args.lookup, args.links,
+                                args.parent, args.groups)
 
     units = Units(load_units([act.key for act in ACTS]))
     questions = load_questions()

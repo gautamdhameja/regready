@@ -234,3 +234,48 @@ Bridges found DORA Article 1(2) for q016 but pushed Data Act Article 1(5) out of
 | Prompt 3, with links (kept) | 0.93 | 0.44 | 0 | 4 | 8 |
 
 On the 14 frontier comparison questions, the local score stays at 67 of 72. q018 gains a point: the AI Act deadline is now stated only for incidents that involve an AI system. q011 loses one: without Annex III in context, the answer gives both the Annex I and Annex III dates instead of placing CV screening in Annex III. The questions that links fixed, q014 and q017, are not in the comparison set.
+
+## 2026-12-02: Agentic mode: removed for now
+
+A first agentic mode gave the local LLM three tools over MCP: search, fetch a provision, and follow references. It answered under the same rules as classic mode. Over 24 questions it scored citation recall 0.89 (classic 0.93), precision 0.47 (0.44), 3 of 5 correct abstentions (4 of 5), and 26 seconds per question (8).
+
+It fixed q011 by fetching Annex III, but picked the wrong act for q003, said a bank may report under both NIS2 and DORA for q016, and answered q021. It called the reference tool once in 24 questions. The comparison was not fair: its search tool had no query rewriting, lookup or links, and its act filter dropped results after reranking instead of before.
+
+The code and run record were removed. The approach will be revisited after the eval set and scoring are reviewed.
+
+## 2026-12-02: Parent reranking and reference groups
+
+The reranker scored each small chunk on its own. Many provisions mean little alone, because their meaning is in the provision they cite. DORA Article 1(2) says DORA is a sector-specific act "for the purposes of Article 4 of Directive (EU) 2022/2555", and mentions neither banks nor incident reporting.
+
+Two changes, tested separately and together:
+
+- Parent (`--parent`): the reranker scores each chunk's paragraph instead of the chunk. Paragraphs over 400 words, such as the definitions articles and Annex III, are reranked as the chunk. 2,370 of 2,417 paragraphs fit.
+- Groups (`--groups`): the reranker scores each chunk with the text of the provisions it cites appended, up to 400 words of cited text. Only the provisions it cites, not the ones that cite it. The cited chunks follow their chunk in the ranking. 1,456 of 4,528 chunks get a group.
+
+Paragraph level, all with rewrite, lookup and links 5:
+
+| Run | Recall@750 | Recall@1500 | Recall@3000 | MRR | nDCG@10 | Missed at 1,500 |
+|---|---|---|---|---|---|---|
+| Links | 0.75 | 0.93 | 0.96 | 0.77 | 0.74 | q011, q012, q016 |
+| + parent | 0.69 | 0.86 | 0.90 | 0.82 | 0.76 | q011, q012, q014, q016, q017 |
+| + groups | 0.70 | 0.91 | 0.97 | 0.87 | 0.81 | q011, q012, q017, q018 |
+| + parent and groups (kept) | 0.78 | 0.95 | 1.00 | 0.83 | 0.80 | q011, q012, q017 |
+
+Groups fixed q016: DORA Article 1(2), scored with NIS2 Article 4 appended, and NIS2 Article 4(1) both rank in the top 750 words. Parent alone lost Data Act Article 50 (q014) and GDPR Article 22(2) (q017). The differences are one or two questions, and parent hurts alone but helps with groups, so the gain may partly be noise.
+
+q011 is still missed: Annex III is too long for either rule. q012 is still missed: Article 113, point (a), is grouped with the new Article 5 bans but still scores too low.
+
+### Answers with parent and groups
+
+| Run | Citation recall | Citation precision | Correct abstentions (of 5) | Seconds per question |
+|---|---|---|---|---|
+| Links | 0.93 | 0.44 | 4 | 10.5 |
+| Parent and groups (kept) | 0.92 | 0.42 | 4 | 14.7 |
+
+Retrieval takes 5.3 seconds per question instead of 3.0, because the reranker reads longer texts. q016 rose from 0.33 to 1.0. q017 fell from 1.0 to 0.25: GDPR Article 22(1) was in context at position 10, but the answer used Article 88 instead. That is a generation failure, not a retrieval one.
+
+On the 14 frontier comparison questions, the local score is 68 of 72 (67 before, frontier 71). q016 gains 2 points (it now says the bank reports under DORA and cites DORA Article 1(2) and NIS2 Article 4(1)), q003 gains 1. q011 loses 1 (it places CV screening in Annex III points 6 and 7), and q018 loses 1 (it does not say NIS2 applies only to entities in its scope).
+
+The change is kept because it fixes a structural failure (q016) and gives full recall at 3,000 words. The answer scores are about flat: retrieval is no longer the main limit.
+
+The answer run used a version with a bug: chunks whose references were all skipped got an empty "Cited:" line in their rerank text. After the fix, the retrieval scores are identical. The answer run was not repeated.

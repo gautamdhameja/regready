@@ -100,3 +100,28 @@ def test_links_join_citing_and_cited_chunks_both_ways():
     assert links.linked(0) == [1, 2]
     assert links.linked(1) == [0]
     assert links.linked(3) == [4]
+
+
+def target(paragraph=None, point=None):
+    return {"act": "ai_act", "unit": "article", "number": "5", "part": None, "paragraph": paragraph, "point": point}
+
+
+def test_cited_pieces_follow_references_at_their_own_level():
+    from regready.retrieve import cited_pieces
+    chunks = [CHUNKS[seq] for seq in (1, 2, 3, 4)]
+    refs = [{"source": "ai_act:article:5::2:", "seq": 4, "status": "resolved", "targets": [target("1", "f")]},
+            {"source": "ai_act:article:5::2:", "seq": 4, "status": "resolved", "targets": [target("1", "f")]},
+            {"source": "ai_act:article:5::2:", "seq": 4, "status": "unresolved", "targets": [target("1", "h")]}]
+    cited = cited_pieces(chunks, UNITS, refs)
+    assert [p["cite"] for p in cited[3]] == ["ai_act:article:5::1:f"]  # once, and only resolved references
+    assert cited[3][0]["text"].endswith("The following shall be prohibited:\nemotion recognition;")
+
+
+def test_cited_pieces_skip_the_chunks_own_text_and_long_targets(monkeypatch):
+    from regready import retrieve
+    chunks = [CHUNKS[seq] for seq in (1, 2, 3, 4)]
+    own = [{"source": "ai_act:article:5::1:f", "seq": 2, "status": "resolved", "targets": [target("1")]}]
+    assert retrieve.cited_pieces(chunks, UNITS, own) == {}  # paragraph 1 holds the chunk itself
+    monkeypatch.setattr(retrieve, "CITED_WORDS", 5)
+    long = [{"source": "ai_act:article:5::2:", "seq": 4, "status": "resolved", "targets": [target("1")]}]
+    assert retrieve.cited_pieces(chunks, UNITS, long) == {}
