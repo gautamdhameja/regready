@@ -131,8 +131,10 @@ nav a:hover {
 
 .intro h1 {
   margin: 0;
-  font: 600 2rem/1.2 var(--font-serif), Georgia, serif;
-  letter-spacing: -0.01em;
+  /* Scales with the screen: 28px on a phone, up to 38px on a wide screen. */
+  font: 600 clamp(1.75rem, 1.2rem + 2.4vw, 2.375rem)/1.15 var(--font-serif), Georgia, serif;
+  letter-spacing: -0.015em;
+  /* Lines of even length, so no line holds a single word. */
   text-wrap: balance;
 }
 
@@ -557,10 +559,6 @@ form footer {
 }
 
 @media (max-width: 560px) {
-  .intro h1 {
-    font-size: 1.625rem;
-  }
-
   .acts thead {
     display: none;
   }
@@ -580,6 +578,17 @@ form footer {
 
   .cost {
     display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .composer {
+    padding: 10px 10px 8px 12px;
+  }
+
+  .switch {
+    font-size: 0.8125rem;
+    white-space: nowrap;
   }
 }
 

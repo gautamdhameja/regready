@@ -276,7 +276,7 @@ export default function Chat() {
       <main>
         {messages.length === 0 && (
           <section className="intro">
-            <h1>Find the provisions that answer your question</h1>
+            <h1>Know what EU digital rules ask of your product</h1>
             <p>
               Ask about your product or situation in plain language. Each answer cites the articles it comes from,
               and links to them on EUR-Lex. Each question is answered on its own.
@@ -346,7 +346,7 @@ export default function Chat() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Ask about your product or situation"
+              placeholder="Ask a question"
               aria-label="Question"
             />
             <div className="composer-row">
