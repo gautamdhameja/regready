@@ -68,7 +68,7 @@ The parser checks its own output. It exits with an error if the structure of an 
 
 ## Chat front end
 
-`web/` holds a Next.js chat app. It sends each question to a Python API (`src/regready/api.py`), which answers it with classic RAG, as `regready.generate` does. Each `[n]` in an answer links to its source below the answer. Each source links to its article, annex or recital on EUR-Lex. Each question is answered on its own: earlier questions are not sent to the model.
+`web/` holds a Next.js chat app. It sends each question to a Python API (`src/regready/api.py`), which answers it as `regready.generate` does: with classic RAG by default, or in the hybrid mode when **Look up missing provisions** is on. The hybrid mode takes about three times as long, and marks each provision it looked up. Each `[n]` in an answer links to its source below the answer. Each source links to its article, annex or recital on EUR-Lex. Each question is answered on its own: earlier questions are not sent to the model.
 
 To start the three model servers, the API and the app with one command:
 

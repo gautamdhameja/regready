@@ -4,9 +4,17 @@ import { FormEvent, MouseEvent, useEffect, useRef, useState } from "react";
 import Markdown, { Components } from "react-markdown";
 
 // The response of POST /api/ask. See src/regready/api.py.
-type Source = { n: number; label: string; text: string; url: string; cited: boolean };
-type Reply = { abstain: boolean; short_answer: string; answer: string; sources: Source[]; seconds: number };
-type Message = { id: number; question: string; reply?: Reply; error?: string };
+type Mode = "classic" | "hybrid";
+type Source = { n: number; label: string; text: string; url: string; cited: boolean; looked_up: boolean };
+type Reply = {
+  abstain: boolean;
+  short_answer: string;
+  answer: string;
+  sources: Source[];
+  mode: Mode;
+  seconds: number;
+};
+type Message = { id: number; question: string; mode: Mode; reply?: Reply; error?: string };
 
 // A citation marker: [2], [2(c)(i)], or several provisions in one bracket,
 // such as [2(e); 3]. Same as MARKER in src/regready/generate.py.
@@ -19,6 +27,23 @@ const EXAMPLES = [
   "We're a bank. Do we report cyber incidents under NIS2 or DORA?",
   "Can our cloud provider still charge us to switch providers in 2027?",
 ];
+
+// Typical time to answer on an M4 Pro, from the eval runs plus retrieval.
+const WAIT: Record<Mode, string> = {
+  classic: "Searching the five acts and writing an answer. This takes about 15 seconds.",
+  hybrid: "Searching the five acts, looking up missing provisions and writing an answer. This takes about 35 seconds.",
+};
+
+// The mode is remembered in this browser only. Storage can be missing or
+// blocked, so every access is guarded.
+const MODE_KEY = "regready-mode";
+function savedMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "hybrid" ? "hybrid" : "classic";
+  } catch {
+    return "classic";
+  }
+}
 
 const UNREACHABLE = "Could not reach the API. Start it with scripts/run-local.sh.";
 
@@ -66,6 +91,7 @@ function SourceItem({ source, id }: { source: Source; id: number }) {
         <summary>
           <span className="number">{source.n}</span>
           <span className="label">{source.label}</span>
+          {source.looked_up && <span className="tag">Looked up</span>}
         </summary>
         <blockquote>{source.text}</blockquote>
         <a className="eurlex" href={source.url} target="_blank" rel="noreferrer">
@@ -78,6 +104,7 @@ function SourceItem({ source, id }: { source: Source; id: number }) {
 
 function Answer({ reply, id }: { reply: Reply; id: number }) {
   const cited = reply.sources.filter((s) => s.cited);
+  const lookedUp = reply.sources.filter((s) => s.looked_up).length;
   const other = reply.sources.filter((s) => !s.cited);
   return (
     <div className="answer">
@@ -110,7 +137,13 @@ function Answer({ reply, id }: { reply: Reply; id: number }) {
           </ol>
         </details>
       )}
-      <p className="meta">Answered in {reply.seconds} s</p>
+      <p className="meta">
+        Answered in {reply.seconds} s
+        {reply.mode === "hybrid" &&
+          (lookedUp > 0
+            ? `, after looking up ${lookedUp} more ${lookedUp === 1 ? "provision" : "provisions"}`
+            : ", with no provisions looked up")}
+      </p>
     </div>
   );
 }
@@ -119,6 +152,16 @@ export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<Mode>("classic");
+  useEffect(() => setMode(savedMode()), []);
+
+  function changeMode(hybrid: boolean) {
+    const next: Mode = hybrid ? "hybrid" : "classic";
+    setMode(next);
+    try {
+      localStorage.setItem(MODE_KEY, next);
+    } catch {}
+  }
   const last = useRef<HTMLElement>(null);
   const answered = messages.at(-1)?.reply !== undefined || messages.at(-1)?.error !== undefined;
 
@@ -132,7 +175,7 @@ export default function Chat() {
     question = question.trim();
     if (!question || busy) return;
     const id = messages.length;
-    setMessages((m) => [...m, { id, question }]);
+    setMessages((m) => [...m, { id, question, mode }]);
     setInput("");
     setBusy(true);
     let update: Partial<Message>;
@@ -140,7 +183,7 @@ export default function Chat() {
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, mode }),
       });
       update = response.ok
         ? { reply: await response.json() }
@@ -191,7 +234,7 @@ export default function Chat() {
             {m.reply && <Answer reply={m.reply} id={m.id} />}
             {m.error && <p className="notice">{m.error}</p>}
             {!m.reply && !m.error && (
-              <p className="meta waiting">Searching the five acts and writing an answer. This takes about 15 seconds.</p>
+              <p className="meta waiting">{WAIT[m.mode]}</p>
             )}
           </div>
         </article>
@@ -208,6 +251,13 @@ export default function Chat() {
           <button type="submit" disabled={busy || !input.trim()}>
             Ask
           </button>
+        </div>
+        <div className="options">
+          <label>
+            <input type="checkbox" checked={mode === "hybrid"} onChange={(e) => changeMode(e.target.checked)} />
+            Look up missing provisions
+          </label>
+          <span>Finds more of what an answer depends on, such as an annex point. Takes about three times as long.</span>
         </div>
         <p>Each question is answered on its own. This is not legal advice.</p>
       </form>

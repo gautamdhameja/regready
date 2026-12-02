@@ -26,6 +26,14 @@ def test_reply_numbers_sources_and_marks_the_cited_ones():
         (2, "NIS2, Annex I", "Sectors.", True)]
     assert body["sources"][1]["url"] == eurlex_url("nis2", "annex", "I")
     assert body["seconds"] == 12.3
+    assert body["mode"] == "classic" and not any(s["looked_up"] for s in body["sources"])
+
+
+def test_sources_after_the_retrieved_ones_are_marked_as_looked_up():
+    result = {"abstain": False, "short_answer": "Yes [2].", "answer": "Within 72 hours [1]."}
+    body = reply(result, PIECES, 30.0, retrieved=1, mode="hybrid")
+    assert [s["looked_up"] for s in body["sources"]] == [False, True]
+    assert body["mode"] == "hybrid"
 
 
 def test_questions_are_trimmed_and_must_not_be_empty_or_too_long():
@@ -33,3 +41,10 @@ def test_questions_are_trimmed_and_must_not_be_empty_or_too_long():
     for bad in ("", "   ", "x" * 2001):
         with pytest.raises(ValidationError):
             Question(question=bad)
+
+
+def test_mode_is_classic_by_default_and_must_be_known():
+    assert Question(question="Who reports?").mode == "classic"
+    assert Question(question="Who reports?", mode="hybrid").mode == "hybrid"
+    with pytest.raises(ValidationError):
+        Question.model_validate({"question": "Who reports?", "mode": "agentic"})
