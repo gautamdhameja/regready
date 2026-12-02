@@ -71,7 +71,15 @@ The parser checks its own output. It exits with an error if the structure of an 
 
 `web/` holds a Next.js chat app. It sends each question to a Python API (`src/regready/api.py`), which answers it with classic RAG, as `regready.generate` does. Each `[n]` in an answer links to its source below the answer. Each source links to its article, annex or recital on EUR-Lex. Each question is answered on its own: earlier questions are not sent to the model.
 
-Start the three model servers first, then the API:
+To start the three model servers, the API and the app with one command:
+
+```bash
+scripts/run-local.sh
+```
+
+The script checks that llama.cpp, uv and Node.js are installed and that the pipeline has built `data/`. It downloads the models on the first run, waits for each service to be ready, and writes logs to `data/logs/`. Press Ctrl-C to stop everything.
+
+To start them one at a time instead, start the three model servers first, then the API:
 
 ```bash
 uv run uvicorn regready.api:app --port 8000
