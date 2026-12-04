@@ -21,6 +21,8 @@ Response:
                                   it with a tool, in hybrid mode)
   mode                            the mode that answered
   seconds                         time to retrieve and answer
+  trace                           each pipeline step, in order, for the
+                                  activity panel (see trace.py)
 
 Each question writes trace lines to the log: the question and mode, the
 topics the router found (see route.py), what retrieval found, what the model looked up, and the answer's citations,
@@ -48,6 +50,7 @@ from regready.generate import (GROUPS, LEVEL, LINKS, LOOKUP, PARENT, RERANK, RET
                                Tools, answer, cited, context)
 from regready.retrieve import CHUNKS, Units, build, expand
 from regready.score import load_units
+from regready import trace as tr
 from regready.sheet import provision
 
 # Trace lines for each question, on stderr next to uvicorn's own lines.
@@ -126,17 +129,23 @@ def ask(q: Question) -> dict:
              sum(p["words"] for p in pieces), time.perf_counter() - started)
     tools = state["tools"] if q.mode == "hybrid" else None
     try:
-        result = answer(state["client"], q.question, pieces, thinking=False, tools=tools)
+        result = answer(state["client"], q.question, pieces, thinking=False, tools=tools, trace=trace)
     except Exception:
         log.exception("  Failed after %.1f s", time.perf_counter() - started)
         raise
     if tools is not None:
         log.info("  Looked up: %s", names(result.get("fetched", [])))
     sources, invalid = cited(result, pieces)
+    tr.add(trace, "citations", "Citations", time.perf_counter(),
+           f"{tr.plural(len(sources), 'provision')} cited" + (", abstained" if result["abstain"] else ""),
+           [{"title": "Cited", "rows": [{"label": tr.header(p["text"])} for p in sources]},
+            *([{"title": "Numbers that match no provision", "rows": [{"label": f"[{n}]"} for n in invalid]}]
+              if invalid else [])])
     log.info("  Answered in %.1f s%s. Cites: %s", result["seconds"], ", abstained" if result["abstain"] else "",
              names([p["cite"] for p in sources]))
     if invalid:
         log.info("  Citation numbers that match no provision: %s", ", ".join(map(str, invalid)))
     log.info("  Tokens: %d in, %d out. Total %.1f s", result["prompt_tokens"], result["completion_tokens"],
              time.perf_counter() - started)
-    return reply(result, pieces, time.perf_counter() - started, retrieved, q.mode)
+    return {**reply(result, pieces, time.perf_counter() - started, retrieved, q.mode),
+            "trace": trace.get("steps", [])}

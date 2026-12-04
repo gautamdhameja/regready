@@ -70,7 +70,8 @@ def test_each_question_writes_a_trace(monkeypatch):
 
     monkeypatch.setattr(api, "context", context)
 
-    def answer(client, question, pieces, thinking, tools):
+    def answer(client, question, pieces, thinking, tools, trace):
+        trace.setdefault("steps", []).append({"name": "answer"})
         pieces.append(PIECES[1])
         return {"abstain": False, "short_answer": "Yes [1].", "answer": "See [2] and [7].", "fetched": [PIECES[1]["cite"]],
                 "seconds": 2.0, "prompt_tokens": 100, "completion_tokens": 20}
@@ -89,6 +90,8 @@ def test_each_question_writes_a_trace(monkeypatch):
                           "  Citation numbers that match no provision: 7"]
     assert lines[5].startswith("  Tokens: 100 in, 20 out. Total ")
     assert [s["looked_up"] for s in body["sources"]] == [False, True]
+    assert [step["name"] for step in body["trace"]] == ["answer", "citations"]
+    assert body["trace"][1]["summary"] == "2 provisions cited"
 
 
 def test_long_questions_are_cut_in_the_trace():

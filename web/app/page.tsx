@@ -2,6 +2,7 @@
 
 import { FormEvent, KeyboardEvent, MouseEvent, useEffect, useRef, useState } from "react";
 import Markdown, { Components } from "react-markdown";
+import { Activity, Step } from "./activity";
 
 // The response of POST /api/ask. See src/regready/api.py.
 type Mode = "classic" | "hybrid";
@@ -13,6 +14,7 @@ type Reply = {
   sources: Source[];
   mode: Mode;
   seconds: number;
+  trace?: Step[];
 };
 type Message = { id: number; question: string; mode: Mode; reply?: Reply; error?: string };
 
@@ -30,8 +32,8 @@ const EXAMPLES = [
 
 // Typical time to answer on an M4 Pro, from the eval runs plus retrieval.
 const WAIT: Record<Mode, string> = {
-  classic: "Searching the five acts and writing an answer. This takes about 15 seconds.",
-  hybrid: "Searching the five acts, looking up missing provisions and writing an answer. This takes about 35 seconds.",
+  classic: "Searching the five acts and writing an answer. This takes about 25 seconds.",
+  hybrid: "Searching the five acts, looking up missing provisions and writing an answer. This takes about 45 seconds.",
 };
 
 // The mode is remembered in this browser only. Storage can be missing or
@@ -55,6 +57,7 @@ const ACTS = [
 ];
 
 const REPO = "https://github.com/gautamdhameja/regready";
+const PANEL_KEY = "regready-activity";
 
 // The regready mark: two lowercase r's, side by side, in a box. Same drawing
 // as app/icon.svg, the favicon.
@@ -191,7 +194,7 @@ function SourceItem({ source, id }: { source: Source; id: number }) {
   );
 }
 
-function Answer({ reply, id }: { reply: Reply; id: number }) {
+function Answer({ reply, id, onActivity }: { reply: Reply; id: number; onActivity: () => void }) {
   const cited = reply.sources.filter((s) => s.cited);
   const lookedUp = reply.sources.filter((s) => s.looked_up).length;
   const other = reply.sources.filter((s) => !s.cited);
@@ -232,6 +235,10 @@ function Answer({ reply, id }: { reply: Reply; id: number }) {
           (lookedUp > 0
             ? `, after looking up ${lookedUp} more ${lookedUp === 1 ? "provision" : "provisions"}`
             : ", with no provisions looked up")}
+        {". "}
+        <button type="button" className="link" onClick={onActivity}>
+          Show activity
+        </button>
       </p>
     </div>
   );
@@ -252,6 +259,24 @@ export default function Chat() {
       localStorage.setItem(MODE_KEY, next);
     } catch {}
   }
+  // The activity panel, and the question it shows: the latest one unless
+  // one was picked with "Show activity". Whether it is open is remembered
+  // in this browser only.
+  const [panel, setPanel] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    try {
+      setPanel(localStorage.getItem(PANEL_KEY) === "open");
+    } catch {}
+  }, []);
+  function showPanel(open: boolean) {
+    setPanel(open);
+    try {
+      localStorage.setItem(PANEL_KEY, open ? "open" : "closed");
+    } catch {}
+  }
+  const shown = messages.find((m) => m.id === picked) ?? messages.at(-1);
+
   const last = useRef<HTMLElement>(null);
   const answered = messages.at(-1)?.reply !== undefined || messages.at(-1)?.error !== undefined;
 
@@ -266,6 +291,7 @@ export default function Chat() {
     if (!question || busy) return;
     const id = messages.length;
     setMessages((m) => [...m, { id, question, mode }]);
+    setPicked(null);
     setInput("");
     setBusy(true);
     let update: Partial<Message>;
@@ -314,7 +340,7 @@ export default function Chat() {
   }
 
   return (
-    <>
+    <div className={panel ? "page with-panel" : "page"}>
       <header className="bar">
         <div className="bar-inner">
           <a className="brand" href="/" aria-label="regready, start over">
@@ -323,10 +349,27 @@ export default function Chat() {
           </a>
           <nav aria-label="Site">
             {messages.length > 0 && (
-              <button type="button" className="restart" onClick={() => setMessages([])} disabled={busy}>
+              <button
+                type="button"
+                className="restart"
+                onClick={() => {
+                  setMessages([]);
+                  setPicked(null);
+                }}
+                disabled={busy}
+              >
                 New chat
               </button>
             )}
+            <button
+              type="button"
+              className={panel ? "toggle on" : "toggle"}
+              onClick={() => showPanel(!panel)}
+              aria-expanded={panel}
+              aria-controls="activity"
+            >
+              Activity
+            </button>
             <a href={REPO} target="_blank" rel="noreferrer">
               GitHub
             </a>
@@ -391,7 +434,16 @@ export default function Chat() {
             <h2 className="question">{m.question}</h2>
             {/* Tells screen readers when the answer arrives. */}
             <div aria-live="polite">
-              {m.reply && <Answer reply={m.reply} id={m.id} />}
+              {m.reply && (
+                <Answer
+                  reply={m.reply}
+                  id={m.id}
+                  onActivity={() => {
+                    setPicked(m.id);
+                    showPanel(true);
+                  }}
+                />
+              )}
               {m.error && <p className="notice">{m.error}</p>}
               {!m.reply && !m.error && (
                 <p className="meta waiting">{WAIT[m.mode]}</p>
@@ -414,7 +466,7 @@ export default function Chat() {
             <div className="composer-row">
               <label
                 className="switch"
-                title="Finds more of what an answer depends on, such as an annex point. Takes about three times as long."
+                title="Finds more of what an answer depends on, such as an annex point. Takes about twice as long."
               >
                 <input type="checkbox" checked={mode === "hybrid"} onChange={(e) => changeMode(e.target.checked)} />
                 <span className="track" aria-hidden="true" />
@@ -431,6 +483,19 @@ export default function Chat() {
           <footer>Not legal advice. Answers come from local models and can be wrong: check the cited text.</footer>
         </form>
       </main>
-    </>
+
+      {panel && (
+        <div id="activity">
+          <Activity
+            key={shown?.id}
+            question={shown?.question}
+            steps={shown?.reply?.trace}
+            waiting={!!shown && !shown.reply && !shown.error}
+            error={shown?.error}
+            onClose={() => showPanel(false)}
+          />
+        </div>
+      )}
+    </div>
   );
 }

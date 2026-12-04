@@ -54,3 +54,18 @@ def test_topics_naming_an_article_the_question_does_not_are_dropped():
 def test_outside_entries_that_name_a_corpus_act_are_found():
     assert names_an_act("nis2") and names_an_act("national law implementing NIS2") and names_an_act("Regulation 2016/679")
     assert not names_an_act("national rules on unsolicited marketing messages")
+
+
+def test_trace_steps_are_recorded_only_with_a_trace():
+    import time
+
+    from regready import trace as tr
+    tr.add(None, "rerank", "Reranking", time.perf_counter(), "nothing")
+    trace: dict = {}
+    chunks = [{"text": "GDPR, Article 21(2), Right to object\nWhere personal data are processed for direct marketing."}]
+    tr.add(trace, "rerank", "Reranking", time.perf_counter(), "1 candidate",
+           [{"title": "Best", "rows": tr.chunk_rows(chunks, [0], {0: 0.91234})}])
+    [step] = trace["steps"]
+    assert step["sections"][0]["rows"] == [{"label": "GDPR, Article 21(2), Right to object",
+                                            "text": "Where personal data are processed for direct marketing.",
+                                            "score": 0.9123}]

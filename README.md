@@ -72,6 +72,8 @@ The parser checks its own output. It exits with an error if the structure of an 
 
 `web/` holds a Next.js chat app. It sends each question to a Python API (`src/regready/api.py`), which answers it as `regready.generate` does: with classic RAG by default, or in the hybrid mode when **Look up missing provisions** is on. The hybrid mode takes about three times as long, and marks each provision it looked up. Each `[n]` in an answer links to its source below the answer. Each source links to its article, annex or recital on EUR-Lex. Each question is answered on its own: earlier questions are not sent to the model.
 
+The **Activity** button opens a panel with every step behind an answer: the router's topics, the first-stage search, the rewritten queries, the reranker's scores, reference links, each topic's ranking and catalog notes, the context cut to the word budget, the full prompt, any look-ups and the raw answer, each with its time. **Show activity** under an answer switches the panel to that question.
+
 To start the three model servers, the API and the app with one command:
 
 ```bash

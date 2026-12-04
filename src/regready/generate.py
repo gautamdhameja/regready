@@ -41,6 +41,7 @@ from typing import Any
 from openai import OpenAI, omit
 from openai.types.chat import ChatCompletion
 
+from regready import trace as tr
 from regready.corpus import ACTS
 from regready.embed import server_model
 from regready.parse import LOCATION, make_cite
@@ -158,7 +159,16 @@ def context(question: str, find: Find, chunks: list[dict], units: Units, budget:
             trace: dict | None = None) -> list[dict]:
     """The context pieces for a question: retrieved chunks, expanded to
     paragraphs and cut to the word budget."""
-    return within_budget(expand([chunks[i] for i in find(question, trace)], LEVEL, units), budget)
+    ranked = find(question, trace)
+    started = time.perf_counter()
+    expanded = expand([chunks[i] for i in ranked], LEVEL, units)
+    pieces = within_budget(expanded, budget)
+    tr.add(trace, "context", "Context", started,
+           f"{tr.plural(len(pieces), 'provision')}, {sum(p['words'] for p in pieces)} of {budget} words",
+           [{"title": f"Expanded to {LEVEL}s and cut to the word budget",
+             "rows": [{"label": f"[{n}] {tr.header(p['text'])}", "note": f"{p['words']} words",
+                       "text": p["text"].partition("\n")[2]} for n, p in enumerate(pieces, start=1)]}])
+    return pieces
 
 
 def complete(client: OpenAI, messages: list[Any], thinking: bool, sampling: dict,
@@ -173,15 +183,23 @@ def complete(client: OpenAI, messages: list[Any], thinking: bool, sampling: dict
         max_tokens=16000)
 
 
-def json_answer(client: OpenAI, messages: list[dict], thinking: bool, sampling: dict) -> dict:
+def json_answer(client: OpenAI, messages: list[dict], thinking: bool, sampling: dict,
+                trace: dict | None = None) -> dict:
     """The model's answer in the JSON schema, with its reasoning and token counts."""
+    started = time.perf_counter()
     response = complete(client, messages, thinking, sampling,
                         response_format={"type": "json_schema", "json_schema": {"name": "answer", "schema": SCHEMA}})
     message, usage = response.choices[0].message, response.usage
     if message.content is None:
         raise RuntimeError("The LLM returned no answer text.")
+    reasoning = getattr(message, "reasoning_content", None)
+    tr.add(trace, "answer", "Answer", started,
+           f"{usage.prompt_tokens if usage else 0} tokens in, {usage.completion_tokens if usage else 0} out",
+           [{"title": "Settings", "fields": {"temperature": sampling["temperature"], "thinking": thinking}},
+            *([{"title": "Reasoning", "text": reasoning}] if reasoning else []),
+            {"title": "Raw response", "text": message.content}])
     return {**json.loads(message.content),
-            "reasoning": getattr(message, "reasoning_content", None),
+            "reasoning": reasoning,
             "prompt_tokens": usage.prompt_tokens if usage else 0,
             "completion_tokens": usage.completion_tokens if usage else 0}
 
@@ -243,20 +261,24 @@ def fetch_piece(arguments: dict, pieces: list[dict], units: Units) -> tuple[dict
 
 
 def fetch_round(client: OpenAI, messages: list[dict], pieces: list[dict], tools: Tools,
-                thinking: bool, sampling: dict) -> tuple[list[str], int, int]:
+                thinking: bool, sampling: dict, trace: dict | None = None) -> tuple[list[str], int, int]:
     """Let the model fetch provisions it is missing. Fetched pieces are
     added to pieces and their text to messages. Returns the cites fetched
     and the token counts."""
     fetched, prompt_tokens, completion_tokens = [], 0, 0
     messages.append({"role": "user", "content": FETCH_ASK})
-    for _ in range(FETCH_ROUNDS):
+    for round_number in range(1, FETCH_ROUNDS + 1):
+        started = time.perf_counter()
         response = complete(client, messages, thinking, sampling, tools=[SEARCH_TOOL, FETCH_TOOL])
         message, usage = response.choices[0].message, response.usage
         prompt_tokens += usage.prompt_tokens if usage else 0
         completion_tokens += usage.completion_tokens if usage else 0
         calls = message.tool_calls or []
         if not calls:
+            tr.add(trace, "tools", f"Look-up round {round_number}", started, "No more look-ups",
+                   [{"title": "Model's reply", "text": message.content or ""}] if message.content else [])
             break
+        rows = []
         messages.append({"role": "assistant", "content": message.content or "",
                          "tool_calls": [c.model_dump() for c in calls]})
         for call in calls[:FETCH_CALLS]:
@@ -272,31 +294,42 @@ def fetch_round(client: OpenAI, messages: list[dict], pieces: list[dict], tools:
             pieces.extend(new)
             fetched.extend(p["cite"] for p in new)
             messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
+            rows.append({"label": f"{call.function.name if call.type == 'function' else call.type}"
+                                  f"({json.dumps(arguments)})",
+                         "note": f"added {', '.join(tr.header(p['text']) for p in new)}" if new else "added nothing",
+                         "text": text})
         for call in calls[FETCH_CALLS:]:
             messages.append({"role": "tool", "tool_call_id": call.id, "content": "Not fetched: too many calls."})
+            rows.append({"label": call.function.name if call.type == "function" else call.type,
+                         "note": "not run: too many calls"})
+        tr.add(trace, "tools", f"Look-up round {round_number}", started, tr.plural(len(calls), "tool call"),
+               [{"title": "Calls", "rows": rows}])
     messages.append({"role": "user", "content": "Now answer the question in the JSON format."})
     return fetched, prompt_tokens, completion_tokens
 
 
 def answer(client: OpenAI, question: str, pieces: list[dict], thinking: bool, sampling: dict | None = None,
-           tools: Tools | None = None, outside: list[str] | None = None) -> dict:
+           tools: Tools | None = None, outside: list[str] | None = None, trace: dict | None = None) -> dict:
     """Answer a question from the pieces.
 
     tools    if given, the model may first search for or fetch provisions it
              is missing (hybrid mode). New pieces are appended to pieces.
     outside  law the question may depend on that is not in the corpus.
+    trace    if given, records the prompt, each look-up round and the answer.
     """
     sampling = sampling or SAMPLING[thinking]
     started = time.perf_counter()
     messages = [{"role": "system", "content": system_prompt(fetch=tools is not None)},
                 {"role": "user", "content": prompt(question, pieces, outside)}]
+    tr.add(trace, "prompt", "Prompt", time.perf_counter(), f"{sum(len(m['content'].split()) for m in messages)} words",
+           [{"title": "System", "text": messages[0]["content"]}, {"title": "User", "text": messages[1]["content"]}])
     extra = {}
     tokens = [0, 0]
     if tools is not None:
-        fetched, *counts = fetch_round(client, messages, pieces, tools, thinking, sampling)
+        fetched, *counts = fetch_round(client, messages, pieces, tools, thinking, sampling, trace)
         extra["fetched"] = fetched
         tokens = counts
-    result = json_answer(client, messages, thinking, sampling)
+    result = json_answer(client, messages, thinking, sampling, trace)
     return {**result, **extra, "seconds": round(time.perf_counter() - started, 1),
             "prompt_tokens": result["prompt_tokens"] + tokens[0],
             "completion_tokens": result["completion_tokens"] + tokens[1]}
@@ -339,7 +372,7 @@ def main() -> None:
         record = {"id": q["id"], "type": q["type"], "question": q["question"],
                   "context": [p["cite"] for p in pieces], "context_words": sum(p["words"] for p in pieces),
                   **result, "cited": [p["cite"] for p in sources], "invalid_markers": invalid,
-                  "retrieval_seconds": retrieval_seconds, **trace}
+                  "retrieval_seconds": retrieval_seconds, **({"route": trace["route"]} if "route" in trace else {})}
         record["scores"] = score_answer(q, result["abstain"], sources, units_list)
         results.append(record)
         print(f"{q['id']} {q['type']:12} abstain={record['abstain']!s:5} {record['seconds']:5.1f}s "

@@ -632,3 +632,305 @@ article,
 li[id] {
   scroll-margin-top: 72px;
 }
+
+/* Activity panel: each pipeline step for one question (activity.tsx). On
+   wide screens it is a column on the right and the chat moves left. On
+   narrow ones it covers the chat. */
+
+.page {
+  --panel: 440px;
+}
+
+@media (min-width: 1100px) {
+  .page.with-panel {
+    padding-right: var(--panel);
+  }
+
+  .page.with-panel form {
+    right: var(--panel);
+  }
+}
+
+.toggle {
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: none;
+  color: var(--slate);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--blue);
+}
+
+.toggle.on {
+  border-color: var(--blue);
+  background: var(--mark);
+  color: var(--blue);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.activity {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, var(--panel));
+  border-left: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 1099px) {
+  .activity {
+    box-shadow: -12px 0 32px rgb(26 29 36 / 0.12);
+  }
+}
+
+.activity-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.activity-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.close {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--slate);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--mark);
+  color: var(--blue);
+}
+
+.close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.activity-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 16px 48px;
+}
+
+.activity-question {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.activity-total,
+.activity .empty {
+  margin: 0 0 12px;
+  color: var(--slate);
+}
+
+.steps,
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  border-top: 1px solid var(--rule);
+}
+
+.step:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.step > details > summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.step > details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.step-title {
+  font-weight: 600;
+}
+
+.step > details > summary:hover .step-title {
+  color: var(--blue);
+}
+
+/* A turned arrow marks open steps. */
+.step-title::before {
+  display: inline-block;
+  width: 14px;
+  color: var(--slate);
+  content: "›";
+  transition: transform 0.15s;
+}
+
+.step > details[open] .step-title::before {
+  transform: rotate(90deg);
+}
+
+.step-time {
+  color: var(--slate);
+  font-variant-numeric: tabular-nums;
+}
+
+.step-summary {
+  grid-column: 1 / -1;
+  padding-left: 14px;
+  color: var(--slate);
+}
+
+.step-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  margin: 4px 0 0 14px;
+  border-radius: 2px;
+  background: var(--rule);
+}
+
+.step-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--blue);
+}
+
+.step-body {
+  padding: 0 0 12px 14px;
+}
+
+.section {
+  margin-top: 12px;
+}
+
+.section h4,
+.section > summary {
+  margin: 0 0 4px;
+  color: var(--slate);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+details.section > summary {
+  cursor: pointer;
+}
+
+.section pre {
+  max-height: 360px;
+  margin: 6px 0 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--mark);
+  font: 0.8125rem/1.5 var(--font-serif), Georgia, serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.section dl {
+  margin: 0;
+}
+
+.section dl div {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 8px;
+}
+
+.section dt {
+  color: var(--slate);
+}
+
+.section dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.row {
+  padding: 3px 0;
+}
+
+.row summary {
+  cursor: pointer;
+}
+
+.row summary,
+.row:not(:has(details)) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  list-style: none;
+}
+
+.row summary::-webkit-details-marker {
+  display: none;
+}
+
+.row summary:hover .row-label {
+  color: var(--blue);
+}
+
+.row-label {
+  flex: 1 1 200px;
+}
+
+.row-score {
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-note {
+  flex-basis: 100%;
+  color: var(--slate);
+}
+
+.row-text {
+  margin: 4px 0 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--rule);
+  font-family: var(--font-serif), Georgia, serif;
+  white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-title::before {
+    transition: none;
+  }
+}

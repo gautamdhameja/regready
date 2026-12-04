@@ -85,6 +85,7 @@ to eval/runs/ (see score.py).
 import argparse
 import json
 import re
+import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from typing import Protocol, cast
@@ -100,6 +101,7 @@ from regready.refs import ACT_MENTION, OUT_DIR as REFS_DIR, REFERENCE, read_chai
 from regready.rerank import Reranker, by_score
 from regready.rewrite import MAX_QUERIES, PROMPT, Rewriter
 from regready.route import MAX_TOPICS, NotesIndex, Router
+from regready import trace as tr
 from regready.score import gold_blocks, load_questions, load_units, report, score, write_run
 
 CHUNKS = Path("data/chunks/blocks.jsonl")
@@ -386,30 +388,76 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
             for i, c in enumerate(chunks):
                 by_paragraph[c["parents"]["paragraph"]].append(i)
 
-            def topic_order(topic: dict) -> list[int]:
+            def topic_order(topic: dict, trace: dict | None = None) -> list[int]:
+                started = time.perf_counter()
                 acts = set(topic["acts"])
                 pool = [i for i in first_stage(topic["query"]) if chunks[i]["act"] in acts][:TOPIC_DEPTH]
-                pool += [i for note in notes.search(topic["query"], NOTE_HITS, acts)
-                         for cover in note["covers"] for i in by_paragraph[cover]]
-                return by_score(reranker.score_ids(topic["query"], list(dict.fromkeys(pool)), texts))
+                hits = notes.search(topic["query"], NOTE_HITS, acts)
+                pool += [i for note in hits for cover in note["covers"] for i in by_paragraph[cover]]
+                scores = reranker.score_ids(topic["query"], list(dict.fromkeys(pool)), texts)
+                order = by_score(scores)
+                tr.add(trace, "topic", f"Topic: {topic['topic']}", started,
+                       f"{tr.plural(len(scores), 'candidate')}, top {TOPIC_TOP} placed after the top chunk",
+                       [{"title": "Query", "fields": {"query": topic["query"], "legal concept": topic["legal"],
+                                                      "acts": ", ".join(NAME_BY_KEY[a] for a in topic["acts"])}},
+                        {"title": "Catalog notes found", "rows": [
+                            {"label": f"{NAME_BY_KEY[n['act']]} {n['unit'].capitalize()} {n['number']}, {n['title']}",
+                             "note": n["about"], "text": "\n".join(n["situations"])} for n in hits]},
+                        {"title": "Reranked against the topic's query", "rows": tr.chunk_rows(chunks, order, scores)}])
+                return order
 
         def find(query: str, trace: dict | None = None) -> list[int]:
-            candidates = first_stage(query)
-            pool = candidates[:rerank]
-            for q in rewriter(query) if rewriter else []:
-                pool += first_stage(q)[:REWRITE_DEPTH]
-            scores = reranker.score_ids(query, list(dict.fromkeys(pool)), texts)
-            if graph:
-                linked = [j for i in by_score(scores)[:links] for j in graph.linked(i) if j not in scores]
-                scores |= reranker.score_ids(query, list(dict.fromkeys(linked)), texts)
-            order = by_score(scores)
+            routed = None
             if router:
-                # Each topic's best chunks go right after the top chunk. A
-                # topic the question's own ranking already found adds little.
+                started = time.perf_counter()
                 routed = router(query)
                 if trace is not None:
                     trace["route"] = routed
-                top = [i for t in routed["topics"] for i in topic_order(t)[:TOPIC_TOP]]
+                tr.add(trace, "route", "Router", started,
+                       f"{tr.plural(len(routed['topics']), 'topic')}"
+                       + (f", {len(routed['outside'])} outside the corpus" if routed["outside"] else ""),
+                       [{"title": "Topics", "rows": [
+                           {"label": t["topic"], "note": f"{t['legal']} ({', '.join(NAME_BY_KEY[a] for a in t['acts'])})",
+                            "text": f"Query: {t['query']}"} for t in routed["topics"]]},
+                        {"title": "Outside the corpus", "rows": [{"label": o} for o in routed["outside"]]}])
+            started = time.perf_counter()
+            candidates = first_stage(query)
+            tr.add(trace, "search", "First-stage search", started,
+                   f"{tr.plural(len(candidates), 'candidate')}, top {rerank} go to the reranker",
+                   [{"title": "Method", "fields": {"method": "dense + BM25, reciprocal rank fusion"
+                                                   if retriever == "hybrid" and REFERENCE.search(query) else
+                                                   "dense" if retriever != "bm25" else "BM25"}},
+                    {"title": "Top candidates", "rows": tr.chunk_rows(chunks, candidates, limit=rerank)}])
+            pool = candidates[:rerank]
+            if rewriter:
+                started = time.perf_counter()
+                rewrites = rewriter(query)
+                rows = []
+                for q in rewrites:
+                    found = first_stage(q)[:REWRITE_DEPTH]
+                    pool += found
+                    rows.append({"title": f"Query: {q}", "rows": tr.chunk_rows(chunks, found)})
+                tr.add(trace, "rewrite", "Query rewriting", started,
+                       f"{len(rewrites)} {'query' if len(rewrites) == 1 else 'queries'}, {REWRITE_DEPTH} candidates each", rows)
+            started = time.perf_counter()
+            scores = reranker.score_ids(query, list(dict.fromkeys(pool)), texts)
+            tr.add(trace, "rerank", "Reranking", started,
+                   f"{tr.plural(len(scores), 'candidate')} scored against the question",
+                   [{"title": "Best scores", "rows": tr.chunk_rows(chunks, by_score(scores), scores)}])
+            if graph:
+                started = time.perf_counter()
+                linked = [j for i in by_score(scores)[:links] for j in graph.linked(i) if j not in scores]
+                linked_scores = reranker.score_ids(query, list(dict.fromkeys(linked)), texts)
+                scores |= linked_scores
+                tr.add(trace, "links", "Reference links", started,
+                       f"{tr.plural(len(linked_scores), 'provision')} linked to the top {links}",
+                       [{"title": "Linked and scored", "rows": tr.chunk_rows(chunks, by_score(linked_scores),
+                                                                             linked_scores)}])
+            order = by_score(scores)
+            if routed:
+                # Each topic's best chunks go right after the top chunk. A
+                # topic the question's own ranking already found adds little.
+                top = [i for t in routed["topics"] for i in topic_order(t, trace)[:TOPIC_TOP]]
                 order = list(dict.fromkeys([*order[:1], *top, *order]))
             ranked = [j for i in order for j in [i, *cited_chunks.get(i, [])]]
             ranked = list(dict.fromkeys(ranked))
@@ -425,9 +473,15 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
         retrieved = find
 
         def find(query: str, trace: dict | None = None) -> list[int]:
-            first = [i for cite in named_units(query) for i in by_unit[cite]]
+            named = named_units(query)
+            first = [i for cite in named for i in by_unit[cite]]
             seen = set(first)
-            return first + [i for i in retrieved(query, trace) if i not in seen]
+            found = [i for i in retrieved(query, trace) if i not in seen]
+            if named:
+                tr.add(trace, "lookup", "Named lookup", time.perf_counter(),
+                       f"{tr.plural(len(named), 'unit')} the question names placed first",
+                       [{"title": "Named units", "rows": tr.chunk_rows(chunks, first)}])
+            return first + found
 
     return find, details, name
 
