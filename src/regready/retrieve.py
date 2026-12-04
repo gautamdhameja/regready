@@ -56,6 +56,18 @@ DORA is a sector-specific act "for the purposes of Article 4 of Directive
 about which act a bank reports under. The cited chunks follow their chunk
 in the ranking, so the context keeps the group together.
 
+Routing (--route, with --rerank and --rewrite) first asks the local LLM
+which topics the question asks about and which acts may cover each (see
+route.py). Each topic with an act gets its own ranking: the top
+TOPIC_DEPTH chunks of its query from its acts, plus the paragraphs of its
+top NOTE_HITS catalog notes, reranked against the topic's query. The top
+TOPIC_TOP chunks of each topic go right after the question's top chunk,
+then the question's ranking follows. "I work in AI consulting. What about
+cold emails?" routes to the GDPR's direct marketing rules, which the
+question's own ranking puts 42nd behind AI Act provisions. Scores from
+different queries are never compared, only ranks. Routing adds chunks near
+the top, so it needs a larger word budget (see eval/experiments.md).
+
 Named lookup (--lookup) puts the chunks of any article, annex or recital
 the question names first, in document order. It works only when the
 question names exactly one act, such as "Article 21 of NIS2" or "GDPR
@@ -65,7 +77,7 @@ Run: uv run python -m regready.retrieve bm25
      uv run python -m regready.retrieve dense
      uv run python -m regready.retrieve hybrid
      uv run python -m regready.retrieve hybrid --rerank 50
-     uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup --links 5 --parent --groups
+     uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup --links 5 --parent --groups --route
 Each run scores every expansion level and writes one run record per level
 to eval/runs/ (see score.py).
 """
@@ -75,7 +87,7 @@ import json
 import re
 from collections import defaultdict
 from collections.abc import Callable, Iterator
-from typing import cast
+from typing import Protocol, cast
 from pathlib import Path
 
 import bm25s
@@ -87,6 +99,7 @@ from regready.parse import LOCATION, make_cite
 from regready.refs import ACT_MENTION, OUT_DIR as REFS_DIR, REFERENCE, read_chain, split_ident
 from regready.rerank import Reranker, by_score
 from regready.rewrite import MAX_QUERIES, PROMPT, Rewriter
+from regready.route import MAX_TOPICS, NotesIndex, Router
 from regready.score import gold_blocks, load_questions, load_units, report, score, write_run
 
 CHUNKS = Path("data/chunks/blocks.jsonl")
@@ -94,6 +107,9 @@ LEVELS = ("chunk", "point", "paragraph", "article")
 DEPTH = 100  # chunks retrieved per question
 RRF_K = 60  # Cormack, Clarke and Buettcher, SIGIR 2009
 REWRITE_DEPTH = 10  # candidates each rewritten query adds
+TOPIC_DEPTH = 10  # candidates each routed topic's query adds
+NOTE_HITS = 3  # catalog notes each routed topic adds
+TOPIC_TOP = 3  # best chunks of each routed topic placed after the top chunk
 PARENT_WORDS = 400  # longest paragraph reranked in place of its chunk
 CITED_WORDS = 400  # most cited text reranked together with a chunk
 ACT_NAME = re.compile(r"\b(" + "|".join(re.escape(name) for name in NAME_BY_KEY.values()) + r")\b")
@@ -265,6 +281,10 @@ class Links:
         return sorted(self.links[i])
 
 
+class Find(Protocol):
+    def __call__(self, query: str, trace: dict | None = None) -> list[int]: ...
+
+
 def named_units(question: str) -> list[str]:
     """Unit cites, such as "nis2:article:21:::", of the articles, annexes
     and recitals the question names, if it names exactly one act."""
@@ -282,20 +302,23 @@ def named_units(question: str) -> list[str]:
 
 def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False,
           lookup: bool = False, links: int = 0, parent: bool = False,
-          groups: bool = False) -> tuple[Callable[[str], list[int]], dict, str]:
+          groups: bool = False, route: bool = False) -> tuple[Find, dict, str]:
     """A search function for the retriever, the settings that describe it,
     and a short name for run records, such as "hybrid+rerank20".
 
     The search function takes a question and returns chunk indexes, best
-    first. With rerank > 0, the top rerank chunks are reordered by the
+    first. Given a trace dict, it records what the router found. With rerank > 0, the top rerank chunks are reordered by the
     reranker. rewrite adds candidates from rewritten queries before
     reranking. links adds the chunks linked to the top links reranked
     chunks. parent reranks each chunk as its paragraph. groups reranks each
     chunk together with the provisions it cites and puts those right after
-    it. lookup puts the chunks of named units first.
+    it. route places the best chunks of each topic the router finds right
+    after the top chunk. lookup puts the chunks of named units first.
     """
     if (rewrite or links or parent or groups) and not rerank:
         raise ValueError("rewrite, links, parent and groups need rerank")
+    if route and not rewrite:
+        raise ValueError("route needs rewrite")
     details = {}
     if retriever in ("bm25", "hybrid"):
         index = bm25_index([c["text"] for c in chunks])
@@ -307,7 +330,7 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
     if retriever == "hybrid":
         details["fusion"] = {"method": "rrf", "k": RRF_K, "when": "question names a legal identifier (refs.REFERENCE)"}
 
-    def find(query: str) -> list[int]:
+    def find(query: str, trace: dict | None = None) -> list[int]:
         if retriever == "bm25":
             return search(index, query, DEPTH)
         if retriever == "dense":
@@ -352,8 +375,25 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
         if graph:
             details["links"] = {"top": links, "directions": "cited and citing", "source": "data/refs"}
             name += f"+links{links}"
+        router = Router() if route else None
+        if router:
+            notes = NotesIndex()
+            details["route"] = {"model": router.model, "prompt": router.prompt, "max_topics": MAX_TOPICS,
+                                "depth": TOPIC_DEPTH, "note_hits": NOTE_HITS, "top": TOPIC_TOP, "notes_model": notes.meta["model"],
+                                "temperature": 0}
+            name += "+route"
+            by_paragraph = defaultdict(list)
+            for i, c in enumerate(chunks):
+                by_paragraph[c["parents"]["paragraph"]].append(i)
 
-        def find(query: str) -> list[int]:
+            def topic_order(topic: dict) -> list[int]:
+                acts = set(topic["acts"])
+                pool = [i for i in first_stage(topic["query"]) if chunks[i]["act"] in acts][:TOPIC_DEPTH]
+                pool += [i for note in notes.search(topic["query"], NOTE_HITS, acts)
+                         for cover in note["covers"] for i in by_paragraph[cover]]
+                return by_score(reranker.score_ids(topic["query"], list(dict.fromkeys(pool)), texts))
+
+        def find(query: str, trace: dict | None = None) -> list[int]:
             candidates = first_stage(query)
             pool = candidates[:rerank]
             for q in rewriter(query) if rewriter else []:
@@ -362,7 +402,16 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
             if graph:
                 linked = [j for i in by_score(scores)[:links] for j in graph.linked(i) if j not in scores]
                 scores |= reranker.score_ids(query, list(dict.fromkeys(linked)), texts)
-            ranked = [j for i in by_score(scores) for j in [i, *cited_chunks.get(i, [])]]
+            order = by_score(scores)
+            if router:
+                # Each topic's best chunks go right after the top chunk. A
+                # topic the question's own ranking already found adds little.
+                routed = router(query)
+                if trace is not None:
+                    trace["route"] = routed
+                top = [i for t in routed["topics"] for i in topic_order(t)[:TOPIC_TOP]]
+                order = list(dict.fromkeys([*order[:1], *top, *order]))
+            ranked = [j for i in order for j in [i, *cited_chunks.get(i, [])]]
             ranked = list(dict.fromkeys(ranked))
             seen = set(ranked)
             return ranked + [i for i in candidates if i not in seen]
@@ -375,10 +424,10 @@ def build(retriever: str, rerank: int, chunks: list[dict], rewrite: bool = False
         name += "+lookup"
         retrieved = find
 
-        def find(query: str) -> list[int]:
+        def find(query: str, trace: dict | None = None) -> list[int]:
             first = [i for cite in named_units(query) for i in by_unit[cite]]
             seen = set(first)
-            return first + [i for i in retrieved(query) if i not in seen]
+            return first + [i for i in retrieved(query, trace) if i not in seen]
 
     return find, details, name
 
@@ -390,6 +439,7 @@ def main() -> None:
                         help="rerank the top N chunks with the reranker server")
     parser.add_argument("--rewrite", action="store_true", help="add candidates from queries the LLM rewrites")
     parser.add_argument("--lookup", action="store_true", help="put the units the question names first")
+    parser.add_argument("--route", action="store_true", help="place the best chunks of each routed topic near the top")
     parser.add_argument("--links", type=int, default=0, metavar="N",
                         help="add chunks linked by cross-references to the top N reranked chunks")
     parser.add_argument("--parent", action="store_true", help="rerank each chunk as its paragraph")
@@ -400,7 +450,7 @@ def main() -> None:
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
     find, details, name = build(retriever, args.rerank, chunks, args.rewrite, args.lookup, args.links,
-                                args.parent, args.groups)
+                                args.parent, args.groups, args.route)
 
     units = Units(load_units([act.key for act in ACTS]))
     questions = load_questions()

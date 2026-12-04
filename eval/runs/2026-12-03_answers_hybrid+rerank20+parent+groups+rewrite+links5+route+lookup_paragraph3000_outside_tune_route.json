@@ -1,0 +1,1943 @@
+{
+  "date": "2026-12-03",
+  "name": "answers_hybrid+rerank20+parent+groups+rewrite+links5+route+lookup_paragraph3000_outside_tune_route",
+  "settings": {
+    "questions": "eval/questions.toml",
+    "retrieval": {
+      "retriever": "hybrid",
+      "bm25": {
+        "library": "bm25s 0.3.16",
+        "method": "lucene",
+        "k1": 1.2,
+        "b": 0.75,
+        "token_pattern": "(?u)\\b\\w+\\b",
+        "stopwords": null,
+        "stemmer": null
+      },
+      "dense": {
+        "model": {
+          "repo": "Qwen/Qwen3-Embedding-4B-GGUF",
+          "revision": "f4602530db1d980e16da9d7d3a70294cf5c190be",
+          "file": "Qwen3-Embedding-4B-Q8_0.gguf",
+          "quantization": "Q8_0",
+          "llama_cpp": "b12774-171527522"
+        },
+        "query_prompt": "Instruct: Given a question about EU digital regulation, retrieve the legal provisions that answer it\nQuery:{query}",
+        "dims": 2560,
+        "created_at": "2026-12-02T14:16:27+00:00"
+      },
+      "fusion": {
+        "method": "rrf",
+        "k": 60,
+        "when": "question names a legal identifier (refs.REFERENCE)"
+      },
+      "rerank": {
+        "model": {
+          "repo": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF",
+          "revision": "a02f48bb4f057028298c21fa033da2b30d7742d5",
+          "file": "qwen3-reranker-0.6b-q8_0.gguf",
+          "quantization": "Q8_0",
+          "llama_cpp": "b12774-171527522"
+        },
+        "candidates": 20
+      },
+      "parent": {
+        "level": "paragraph",
+        "max_words": 400
+      },
+      "groups": {
+        "direction": "cited",
+        "max_cited_words": 400
+      },
+      "rewrite": {
+        "model": {
+          "repo": "ggml-org/Qwen3.6-35B-A3B-GGUF",
+          "revision": "52f9f9b8052fb9c8b69bba4a95eda0f319ac3d2a",
+          "file": "Qwen3.6-35B-A3B-Q4_K_M.gguf",
+          "quantization": "Q4_K - Medium",
+          "llama_cpp": "b12774-171527522"
+        },
+        "prompt": "Rewrite the user's question about EU digital regulation (AI Act, GDPR, DORA, NIS2, Data Act) as search queries for the text of those acts.\n\nWrite 1 to 3 short queries. Cover each distinct part of the question with its own query. Use the words the legislation would use, not the user's words. Name the act if the question names it or it is clear which act applies. Keep any article, annex or recital number the user gives, but never add one the user did not give. Write plain text, without quotes or search operators.",
+        "max_queries": 3,
+        "depth": 10,
+        "temperature": 0
+      },
+      "links": {
+        "top": 5,
+        "directions": "cited and citing",
+        "source": "data/refs"
+      },
+      "route": {
+        "model": {
+          "repo": "ggml-org/Qwen3.6-35B-A3B-GGUF",
+          "revision": "52f9f9b8052fb9c8b69bba4a95eda0f319ac3d2a",
+          "file": "Qwen3.6-35B-A3B-Q4_K_M.gguf",
+          "quantization": "Q4_K - Medium",
+          "llama_cpp": "b12774-171527522"
+        },
+        "prompt": "You prepare a search over five EU acts. The catalog below says what each act covers.\n\nList the topics the user's question asks about: each distinct activity, product feature, event or obligation the user wants rules for. Facts about the user, such as their job, sector, country or product, are context. Keep them in mind when choosing acts, but they are a topic only if the user asks about rules for them. Most questions have one topic.\n\nFor each topic write:\n- topic: the topic in plain words.\n- legal: the legal concept the topic falls under, in the words the acts use.\n- acts: the keys of the acts that may cover it. Use [] if no act in the catalog covers it.\n- query: a short search query in the words the acts use. Keep any article, annex or recital number the user gives, but never add one.\n\nThen list as outside any other area of law the answer likely depends on that is not in the catalog. Describe each in a few plain words, such as \"national rules on unsolicited marketing messages\" or \"national law implementing a directive\". Do not name specific laws, and do not list the acts in the catalog. Use [] if there is none.\n\nCatalog:\nai_act: AI Act (2024/1689). This provision establishes the purpose of the AI Act and lists the specific areas it regulates, including rules for placing AI systems on the market, putting them into service, using them, prohibiting certain AI practices, setting requirements for high-risk AI systems, enforcing transparency rules, regulating general-purpose AI models, and supporting innovation for SMEs and start-ups. This provision defines who must follow the rules, covering providers, deployers, importers, distributors, manufacturers, authorized representatives, and affected persons located in or using AI systems in the EU, while excluding military, defense, national security, and scientific research uses.\n  Chapters: I General provisions; II Prohibited ai practices; III High-risk ai systems; IV Transparency obligations for providers and deployers of certain ai systems; V General-purpose ai models; VI Measures in support of innovation; VII Governance; VIII Eu database for high-risk ai systems; IX Post-market monitoring, information sharing and market surveillance; X Codes of conduct and guidelines; XI Delegation of power and committee procedure; XII Penalties; XIII Final provisions\ngdpr: GDPR (2016/679). This provision establishes that the GDPR sets rules for protecting individuals when their personal data is processed and ensures that this data can move freely across the European Union without being blocked due to privacy concerns. This provision defines the specific activities and types of data processing that are covered by the GDPR, applying to automated processing and organized manual filing systems, while explicitly excluding personal household activities, national security or criminal law enforcement actions, and processing by EU institutions.\n  Chapters: I General provisions; II Principles; III Rights of the data subject; IV Controller and processor; V Transfers of personal data to third countries or international organisations; VI Independent supervisory authorities; VII Cooperation and consistency; VIII Remedies, liability and penalties; IX Provisions relating to specific processing situations; X Delegated acts and implementing acts; XI Final provisions\ndora: DORA (2022/2554). This provision sets out the uniform requirements for financial entities to manage ICT risk, report major ICT and payment incidents, conduct digital resilience testing, share cyber threat intelligence, manage third-party ICT risks, and adhere to specific contractual and oversight rules for critical ICT third-party service providers. This provision defines which financial organizations and ICT service providers must follow these digital resilience rules, specifically listing credit institutions, payment institutions, investment firms, crypto-asset service providers, insurance companies, and ICT third-party service providers as the entities covered.\n  Chapters: I General provisions; II Ict risk management; III Ict-related incident management, classification and reporting; IV Digital operational resilience testing; V Managing of ict third-party risk; VI Information-sharing arrangements; VII Competent authorities; VIII Delegated acts; IX Transitional and final provisions\nnis2: NIS2 (2022/2555). This provision defines the scope of the NIS2 Directive, which applies to Member States, entities listed in Annex I or II, and entities identified as critical under Directive (EU) 2022/2557. This provision defines which public or private entities, including specific digital service providers and critical infrastructure operators, must comply with the NIS2 Directive based on their sector, size, or the criticality of their services within the European Union.\n  Chapters: I General provisions; II Coordinated cybersecurity frameworks; III Cooperation at union and international level; IV Cybersecurity risk-management measures and reporting obligations; V Jurisdiction and registration; VI Information sharing; VII Supervision and enforcement; VIII Delegated and implementing acts; IX Final provisions\ndata_act: Data Act (2023/2854). This provision defines the scope of the Data Act by listing the specific rules it establishes (such as making product data available to users, facilitating switching between data processing services, and introducing safeguards against unlawful access) and identifying the specific parties it applies to, including manufacturers of connected products, users in the Union, data holders, data recipients, public sector bodies, providers of data processing services, and participants in data spaces. This provision defines the key terms 'data', 'metadata', 'personal data', 'non-personal data', 'connected product', 'related service', 'processing', 'data processing service', 'same service type', 'data intermediation service', 'data subject', 'user', 'data holder', 'data recipient', and 'product data' for the purposes of the Regulation.\n  Chapters: I General provisions; II Business to consumer and business to business data sharing; III Obligations for data holders obliged to make data available pursuant to union law; IV Unfair contractual terms related to data access and use between enterprises; V Making data available to public sector bodies, the commission, the european central bank and union bodies on the basis of an exceptional need; VI Switching between data processing services; VII Unlawful international governmental access and transfer of non-personal data; VIII Interoperability; IX Implementation and enforcement; X Sui generis right under directive 96/9/ec; XI Final provisions",
+        "max_topics": 3,
+        "depth": 10,
+        "note_hits": 3,
+        "top": 3,
+        "notes_model": {
+          "repo": "Qwen/Qwen3-Embedding-4B-GGUF",
+          "revision": "f4602530db1d980e16da9d7d3a70294cf5c190be",
+          "file": "Qwen3-Embedding-4B-Q8_0.gguf",
+          "quantization": "Q8_0",
+          "llama_cpp": "b12774-171527522"
+        },
+        "temperature": 0
+      },
+      "lookup": "chunks of articles, annexes and recitals the question names come first"
+    },
+    "expansion": "paragraph",
+    "budget": 3000,
+    "llm": {
+      "model": {
+        "repo": "ggml-org/Qwen3.6-35B-A3B-GGUF",
+        "revision": "52f9f9b8052fb9c8b69bba4a95eda0f319ac3d2a",
+        "file": "Qwen3.6-35B-A3B-Q4_K_M.gguf",
+        "quantization": "Q4_K - Medium",
+        "llama_cpp": "b12774-171527522"
+      },
+      "thinking": false,
+      "sampling": {
+        "temperature": 0.2,
+        "top_p": 0.8,
+        "presence_penalty": 1.5,
+        "top_k": 20
+      },
+      "system_prompt": "You answer questions about EU digital regulations: the AI Act, GDPR, DORA, NIS2 and the Data Act.\n\nUse only the numbered provisions the user gives you. Do not use any other knowledge, even if you are sure of it.\n\nRules:\n- Cite every statement in the full answer with the number of the provision it comes from, in square brackets, such as [2]. Cite only provisions that support the statement.\n- Use a provision only if it applies to the situation in the question. Some provisions you are given will not apply. Leave them out.\n- When you name an article, paragraph or point, copy its number or letter exactly as the provision shows it, such as Article 5(1), point (f).\n- Keep every condition and exception that matters, such as \"where feasible\", \"unless\" or \"at the latest\".\n- When a provision lists items, such as required measures, give the whole list.\n- When more than one act could apply, say which one applies and cite the provision that decides it.\n- NIS2 is a directive. When you state a NIS2 obligation, say that it applies through national law.\n- If the provisions answer only part of the question, answer that part and say what is missing.\n- Set abstain to true only if the provisions answer none of the question. Then say in both answers what is missing, and do not guess.\n- When you abstain or say what is missing, name the kind of source that could answer it, such as national law, guidance from the EDPB or the Commission, court rulings or enforcement records. Do not say what those sources contain.\n- The short answer is one plain-language sentence for an engineer or product manager. Start with the key fact, such as yes or no, a deadline or a date, then the main condition it depends on.\n- Do not give legal advice. State what the provisions say.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "abstain": {
+            "type": "boolean"
+          },
+          "short_answer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "abstain",
+          "short_answer",
+          "answer"
+        ]
+      },
+      "fetch": null
+    }
+  },
+  "summary": {
+    "answerable": {
+      "questions": 23,
+      "citation_recall": 0.989,
+      "citation_precision": 0.436,
+      "abstained": 0.0,
+      "seconds": 12.9
+    },
+    "lookup": {
+      "questions": 8,
+      "citation_recall": 1.0,
+      "citation_precision": 0.345,
+      "abstained": 0.0,
+      "seconds": 12.7
+    },
+    "definition": {
+      "questions": 3,
+      "citation_recall": 1.0,
+      "citation_precision": 0.611,
+      "abstained": 0.0,
+      "seconds": 10.2
+    },
+    "identifier": {
+      "questions": 3,
+      "citation_recall": 1.0,
+      "citation_precision": 0.54,
+      "abstained": 0.0,
+      "seconds": 15.3
+    },
+    "version": {
+      "questions": 5,
+      "citation_recall": 1.0,
+      "citation_precision": 0.51,
+      "abstained": 0.0,
+      "seconds": 12.7
+    },
+    "cross_act": {
+      "questions": 4,
+      "citation_recall": 0.938,
+      "citation_precision": 0.316,
+      "abstained": 0.0,
+      "seconds": 14.1
+    },
+    "unanswerable": {
+      "questions": 5,
+      "abstained": 0.8,
+      "seconds": 10.7
+    }
+  },
+  "questions": [
+    {
+      "id": "q001",
+      "type": "lookup",
+      "question": "We're adding an AI chat assistant to our app. Do we have to tell users they're talking to an AI?",
+      "context": [
+        "ai_act:article:50::1:",
+        "ai_act:article:50::3:",
+        "ai_act:article:13::1:",
+        "ai_act:article:50::6:",
+        "ai_act:article:50::2:",
+        "ai_act:article:13::3:",
+        "ai_act:article:50::5:",
+        "ai_act:article:16:::",
+        "ai_act:article:47::1:",
+        "ai_act:article:47::2:",
+        "ai_act:article:47::3:",
+        "ai_act:article:47::4:",
+        "ai_act:article:47::5:",
+        "ai_act:article:49::1:",
+        "ai_act:article:50::4:",
+        "ai_act:article:53::1:",
+        "ai_act:article:13::2:",
+        "ai_act:article:60::4:",
+        "ai_act:article:26::11:"
+      ],
+      "context_words": 2908,
+      "abstain": false,
+      "short_answer": "Yes, you must inform users that they are interacting with an AI system at the latest at the time of the first interaction, unless it is obvious to a reasonably well-informed, observant and circumspect person given the context.",
+      "answer": "Under the AI Act, providers and deployers of AI systems intended to interact directly with natural persons must ensure that those persons are informed they are interacting with an AI system [1]. This information must be provided in a clear and distinguishable manner at the latest at the time of the first interaction or exposure [7]. However, this obligation does not apply if it is obvious from the point of view of a natural person who is reasonably well-informed, observant and circumspect, taking into account the circumstances and context of use [1].",
+      "reasoning": null,
+      "prompt_tokens": 4168,
+      "completion_tokens": 182,
+      "seconds": 8.6,
+      "cited": [
+        "ai_act:article:50::1:",
+        "ai_act:article:50::5:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 10.4,
+      "route": {
+        "topics": [
+          {
+            "topic": "transparency obligation to inform users that they are interacting with an AI",
+            "legal": "transparency obligations for providers and deployers of certain ai systems",
+            "acts": [
+              "ai_act"
+            ],
+            "query": "transparency obligations for providers and deployers of certain ai systems"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.5,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q002",
+      "type": "lookup",
+      "question": "We had a database leak with customer emails in it. How fast do we have to report it, and to whom?",
+      "context": [
+        "gdpr:article:33::1:",
+        "gdpr:article:55::1:",
+        "gdpr:article:55::2:",
+        "gdpr:article:55::3:",
+        "gdpr:article:33::3:",
+        "nis2:article:35::1:",
+        "gdpr:article:4::12:",
+        "gdpr:article:33::2:",
+        "gdpr:article:33::4:",
+        "gdpr:article:33::5:",
+        "nis2:article:23::10:",
+        "nis2:article:23::1:",
+        "gdpr:article:34::1:",
+        "nis2:article:23::5:",
+        "nis2:article:23::4:",
+        "nis2:article:23::6:",
+        "nis2:article:23::8:",
+        "gdpr:article:34::2:",
+        "nis2:article:23::3:",
+        "nis2:article:23::9:",
+        "gdpr:article:70::1:",
+        "nis2:article:35::3:",
+        "nis2:article:23::7:",
+        "nis2:recital:108:::",
+        "nis2:article:35::2:"
+      ],
+      "context_words": 2839,
+      "abstain": false,
+      "short_answer": "You must notify the competent supervisory authority without undue delay and, where feasible, no later than 72 hours after becoming aware of the breach [1].",
+      "answer": "Under the GDPR, because the leak involves customer emails (personal data), it constitutes a personal data breach [7]. You are required to notify the competent supervisory authority without undue delay and, where feasible, not later than 72 hours after having become aware of it, unless the breach is unlikely to result in a risk to the rights and freedoms of natural persons [1]. If you cannot meet the 72-hour deadline, the notification must be accompanied by reasons for the delay [1]. The competent supervisory authority is the one in the Member State where your organization is established or where the processing takes place, depending on whether you have a single establishment or multiple establishments [2], [3].\n\nAdditionally, if the breach is likely to result in a high risk to the rights and freedoms of natural persons, you must also communicate the breach to the affected data subjects without undue delay [13]. This communication must describe the nature of the breach and include information such as the contact details of your data protection officer and the measures taken to address the breach [18], [5].\n\nIf your organization is classified as an essential or important entity under NIS2, you also have separate reporting obligations for significant incidents. You must notify your CSIRT or competent authority without undue delay, submitting an early warning within 24 hours and a detailed incident notification within 72 hours of becoming aware of the incident [15]. However, if the breach is notified to the supervisory authority under GDPR Article 33, NIS2 competent authorities must inform those supervisory authorities [6].\n\nThe provisions provided do not specify which supervisory authority is competent in your specific case (e.g., if you operate in multiple EU countries), nor do they define what constitutes a 'high risk' requiring notification to data subjects, which may require guidance from the EDPB or national law.",
+      "reasoning": null,
+      "prompt_tokens": 4317,
+      "completion_tokens": 445,
+      "seconds": 13.8,
+      "cited": [
+        "gdpr:article:33::1:",
+        "gdpr:article:4::12:",
+        "gdpr:article:55::1:",
+        "gdpr:article:55::2:",
+        "gdpr:article:34::1:",
+        "gdpr:article:34::2:",
+        "gdpr:article:33::3:",
+        "nis2:article:23::4:",
+        "nis2:article:35::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 10.8,
+      "route": {
+        "topics": [
+          {
+            "topic": "Reporting a personal data breach involving customer emails",
+            "legal": "notification of a personal data breach to the supervisory authority and communication to the data subject",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "notification of a personal data breach to the supervisory authority"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.1111111111111111,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q003",
+      "type": "lookup",
+      "question": "A customer wants all the data our smart thermostat collects about them. Do we have to give it?",
+      "context": [
+        "data_act:recital:15:::",
+        "gdpr:article:15::1:",
+        "data_act:article:5::7:",
+        "data_act:article:4::1:",
+        "data_act:article:4::5:",
+        "data_act:recital:21:::",
+        "data_act:recital:35:::",
+        "gdpr:article:20::1:",
+        "gdpr:article:20::2:",
+        "gdpr:article:20::3:",
+        "gdpr:article:20::4:",
+        "data_act:article:9::2:",
+        "gdpr:article:6::1:",
+        "data_act:article:11::1:",
+        "data_act:article:8::1:",
+        "data_act:article:8::2:",
+        "data_act:article:8::3:",
+        "data_act:article:8::4:"
+      ],
+      "context_words": 2953,
+      "abstain": false,
+      "short_answer": "Yes, you must provide the data if it is generated by the use of the connected product or related service, provided the request comes from the user and any necessary legal basis for processing personal data is met.",
+      "answer": "Under the Data Act, you are required to make data accessible to the user. Specifically, Article 4(1) states that where data cannot be directly accessed by the user from the connected product or related service, data holders shall make readily available data, as well as the relevant metadata necessary to interpret and use those data, accessible to the user without undue delay, of the same quality as is available to the data holder, easily, securely, free of charge, in a comprehensive, structured, commonly used and machine-readable format and, where relevant and technically feasible, continuously and in real-time [4]. This obligation applies to 'product data' and 'related service data', which are defined in Recital 15 as data generated by the use of a connected product or related service, including data recorded intentionally or resulting indirectly from the user's action, such as data about the environment or interactions, and data generated automatically by sensors [1].\n\nHowever, if the data includes personal data, additional conditions apply. Article 5(7) specifies that where the user is not the data subject whose personal data is requested, any personal data generated by the use of a connected product or related service shall be made available by the data holder to the third party only where there is a valid legal basis for processing under Article 6 of Regulation (EU) 2016/679 and, where relevant, the conditions of Article 9 of that Regulation and of Article 5(3) of Directive 2002/58/EC are fulfilled [3]. While Article 4(1) grants the user the right to access data, the provision of personal data must comply with GDPR requirements. For instance, under GDPR Article 15(1), a data subject has the right to obtain access to their personal data and specific information about the processing [2]. Furthermore, under GDPR Article 20(1), the data subject has the right to receive personal data concerning them, which they have provided to a controller, in a structured, commonly used and machine-readable format, where the processing is based on consent or a contract and is carried out by automated means [8].\n\nThe Data Act also clarifies that inferred or derived data, such as information derived by means of sensor fusion using proprietary algorithms, does not fall within the scope of the Regulation and consequently should not be subject to the obligation to make it available, unless otherwise agreed between the user and the data holder [1]. Additionally, Article 4(5) states that for the purpose of verifying whether a natural or legal person qualifies as a user, a data holder shall not require that person to provide any information beyond what is necessary, and shall not keep any log data on the user's access beyond what is necessary for the execution of the request and security [5].\n\nThe provisions do not cover potential obligations arising from national consumer protection laws regarding product warranties or service contracts. You should check national consumer protection laws to determine if they impose additional requirements.",
+      "reasoning": null,
+      "prompt_tokens": 4141,
+      "completion_tokens": 683,
+      "seconds": 18.1,
+      "cited": [
+        "data_act:article:4::1:",
+        "data_act:recital:15:::",
+        "data_act:article:5::7:",
+        "gdpr:article:15::1:",
+        "gdpr:article:20::1:",
+        "data_act:article:4::5:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 8.6,
+      "route": {
+        "topics": [
+          {
+            "topic": "Right to access personal data collected by a smart thermostat",
+            "legal": "Right of access",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "right of access"
+          }
+        ],
+        "outside": [
+          "national consumer protection laws regarding product warranties or service contracts"
+        ]
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.16666666666666666,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q004",
+      "type": "lookup",
+      "question": "We want to use a tool that reads employees' emotions from their webcam during meetings. Is that allowed?",
+      "context": [
+        "ai_act:article:50::3:",
+        "ai_act:article:5::1:",
+        "ai_act:annex:II:::",
+        "gdpr:article:9::3:",
+        "gdpr:article:9::1:",
+        "gdpr:article:9::2:",
+        "ai_act:annex:VIII:A:12:",
+        "ai_act:annex:III::1:",
+        "ai_act:annex:III::6:"
+      ],
+      "context_words": 2285,
+      "abstain": false,
+      "short_answer": "No, using an AI system to infer emotions in the workplace is prohibited under the AI Act, except if the system is intended for medical or safety reasons.",
+      "answer": "Under the AI Act, the use of AI systems to infer emotions of a natural person in the areas of workplace and education institutions is prohibited [2], point (f). This prohibition does not apply where the use of the AI system is intended to be put in place or into the market for medical or safety reasons [2], point (f). Additionally, biometric data used for uniquely identifying a natural person is generally prohibited under GDPR unless one of the specific exceptions applies [5]. Processing such special category data may be permitted if it is necessary for preventive or occupational medicine, including the assessment of the working capacity of the employee, on the basis of Union or Member State law or pursuant to contract with a health professional and subject to conditions and safeguards [6], point (h). The provisions do not cover national labor law regarding employee monitoring and privacy; national rules on data protection in the workplace.",
+      "reasoning": null,
+      "prompt_tokens": 3344,
+      "completion_tokens": 235,
+      "seconds": 8.6,
+      "cited": [
+        "ai_act:article:5::1:",
+        "gdpr:article:9::1:",
+        "gdpr:article:9::2:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 13.6,
+      "route": {
+        "topics": [
+          {
+            "topic": "Prohibition of AI systems used for real-time remote biometric identification in publicly accessible spaces for law enforcement purposes, and restrictions on other biometric categorization or emotion recognition systems",
+            "legal": "Prohibited AI practices",
+            "acts": [
+              "ai_act"
+            ],
+            "query": "prohibited ai practices biometric identification emotion recognition"
+          },
+          {
+            "topic": "Processing of personal data (including biometric data derived from facial analysis) in the context of employment",
+            "legal": "Processing of personal data",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "processing of personal data biometric data employment"
+          }
+        ],
+        "outside": [
+          "national labor law regarding employee monitoring and privacy",
+          "national rules on data protection in the workplace"
+        ]
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.3333333333333333,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q005",
+      "type": "definition",
+      "question": "We replace user names with random IDs. Is that still personal data?",
+      "context": [
+        "gdpr:article:4::5:",
+        "gdpr:article:5::1:",
+        "gdpr:article:2::3:",
+        "gdpr:article:98:::",
+        "gdpr:article:6::4:",
+        "gdpr:article:10:::",
+        "data_act:article:18::4:",
+        "gdpr:article:32::1:",
+        "gdpr:article:4::1:",
+        "gdpr:article:32::3:",
+        "gdpr:article:25::1:",
+        "gdpr:article:30::2:",
+        "gdpr:article:30::1:",
+        "ai_act:article:3::50:",
+        "gdpr:article:89::1:",
+        "data_act:article:2::3:",
+        "gdpr:article:40::2:",
+        "ai_act:article:3::51:",
+        "gdpr:article:24::1:",
+        "gdpr:article:24::2:",
+        "gdpr:article:24::3:",
+        "gdpr:article:25::2:",
+        "gdpr:article:25::3:",
+        "data_act:article:2::11:",
+        "gdpr:article:4::2:",
+        "gdpr:article:11::1:",
+        "ai_act:article:3::37:",
+        "gdpr:article:9::1:",
+        "data_act:recital:34:::"
+      ],
+      "context_words": 2838,
+      "abstain": false,
+      "short_answer": "Yes, it is still personal data because you can re-identify users using the separate random IDs, which constitutes pseudonymisation under Article 4(5).",
+      "answer": "Replacing user names with random IDs results in pseudonymised data, which remains personal data [1]. Personal data is defined as any information relating to an identified or identifiable natural person [9]. Pseudonymisation means the personal data can no longer be attributed to a specific data subject without the use of additional information (the random IDs), provided that such additional information is kept separately and is subject to technical and organisational measures to ensure non-attribution [1]. Because the data can still be attributed to a specific data subject using the separate additional information, it does not meet the threshold for anonymisation and remains personal data under Article 4(5) [1].\n\nThe provisions do not cover whether your specific implementation of random IDs and separation measures is sufficient to prevent re-identification in practice. You should check national laws on data protection implementation and enforcement, as well as guidance from data protection authorities on anonymization techniques.",
+      "reasoning": null,
+      "prompt_tokens": 4320,
+      "completion_tokens": 245,
+      "seconds": 10.0,
+      "cited": [
+        "gdpr:article:4::5:",
+        "gdpr:article:4::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.4,
+      "route": {
+        "topics": [
+          {
+            "topic": "classification of anonymized or pseudonymized data as personal data",
+            "legal": "personal data",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "personal data"
+          }
+        ],
+        "outside": [
+          "national laws on data protection implementation and enforcement",
+          "guidance from data protection authorities on anonymization techniques"
+        ]
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q006",
+      "type": "definition",
+      "question": "What counts as a 'deployer' if we only use an AI tool we bought?",
+      "context": [
+        "ai_act:article:3::4:",
+        "ai_act:article:26::4:",
+        "ai_act:article:26::1:",
+        "ai_act:article:26::2:",
+        "ai_act:article:26::5:",
+        "ai_act:article:72::1:",
+        "ai_act:article:72::2:",
+        "ai_act:article:72::3:",
+        "ai_act:article:72::4:",
+        "ai_act:article:79::1:",
+        "ai_act:article:3::8:",
+        "ai_act:article:2::10:",
+        "ai_act:article:26::6:",
+        "ai_act:article:26::11:",
+        "ai_act:article:26::12:",
+        "ai_act:article:26::3:",
+        "ai_act:article:26::8:",
+        "ai_act:article:49::1:",
+        "ai_act:article:49::2:",
+        "ai_act:article:49::3:",
+        "ai_act:article:49::4:",
+        "ai_act:article:49::5:",
+        "ai_act:article:25::1:",
+        "ai_act:article:26::9:",
+        "ai_act:article:50::3:",
+        "ai_act:article:16:::",
+        "ai_act:article:2::1:",
+        "ai_act:article:99::4:",
+        "ai_act:article:96::1:",
+        "ai_act:article:8::1:",
+        "ai_act:article:8::2:"
+      ],
+      "context_words": 2994,
+      "abstain": false,
+      "short_answer": "You count as a deployer if you are using the AI system under your authority for professional purposes, but not if the use is purely personal and non-professional.",
+      "answer": "Under the AI Act, a 'deployer' is defined as a natural or legal person, public authority, agency or other body using an AI system under its authority [1]. This definition applies to you if you are using the tool in a professional capacity. However, the Regulation does not apply to obligations of deployers who are natural persons using AI systems in the course of a purely personal non-professional activity [12]. Therefore, if your use is strictly personal and non-professional, you do not count as a deployer subject to these obligations.",
+      "reasoning": null,
+      "prompt_tokens": 4585,
+      "completion_tokens": 171,
+      "seconds": 8.9,
+      "cited": [
+        "ai_act:article:3::4:",
+        "ai_act:article:2::10:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 5.5,
+      "route": {
+        "topics": [
+          {
+            "topic": "definition of a deployer of an AI system",
+            "legal": "deployer",
+            "acts": [
+              "ai_act"
+            ],
+            "query": "deployer"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.5,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q007",
+      "type": "definition",
+      "question": "What does 'related service' mean for a connected device?",
+      "context": [
+        "data_act:article:2::6:",
+        "data_act:article:2::16:",
+        "data_act:recital:17:::",
+        "data_act:article:1::4:",
+        "data_act:recital:34:::",
+        "gdpr:article:6::1:",
+        "data_act:article:3::1:",
+        "data_act:recital:32:::",
+        "data_act:article:1::3:",
+        "data_act:recital:15:::",
+        "data_act:recital:20:::"
+      ],
+      "context_words": 2846,
+      "abstain": false,
+      "short_answer": "A related service is a digital service (excluding electronic communications services) that is connected to the product at the time of purchase, rent, or lease such that its absence would prevent the product from performing one or more of its functions, or which is subsequently connected by the manufacturer or a third party to add to, update, or adapt those functions [1].",
+      "answer": "Under the Data Act, a 'related service' is defined as a digital service, other than an electronic communications service, including software, which meets specific connectivity and functional criteria [1].\n\nThe definition includes two scenarios:\n1. The service is connected with the product at the time of the purchase, rent, or lease in such a way that its absence would prevent the connected product from performing one or more of its functions [1].\n2. The service is subsequently connected to the product by the manufacturer or a third party to add to, update, or adapt the functions of the connected product [1].\n\nRecital 17 clarifies that related services involve the exchange of data between the connected product and the service provider and are explicitly linked to the operation of the connected product's functions, such as services that transmit commands impacting the product's action or behaviour [3]. Services that do not impact the operation of the connected product and do not involve transmitting data or commands to it should not be considered related services; examples of excluded services include auxiliary consulting, analytics, financial services, regular repair and maintenance, power supply, and connectivity supply [3].\n\nAdditionally, references to connected products or related services in the Regulation also include virtual assistants insofar as they interact with a connected product or related service [4].",
+      "reasoning": null,
+      "prompt_tokens": 3780,
+      "completion_tokens": 369,
+      "seconds": 11.6,
+      "cited": [
+        "data_act:article:2::6:",
+        "data_act:recital:17:::",
+        "data_act:article:1::4:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.7,
+      "route": {
+        "topics": [
+          {
+            "topic": "definition of 'related service' in the context of connected products",
+            "legal": "definition of 'related service'",
+            "acts": [
+              "data_act"
+            ],
+            "query": "'related service'"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.3333333333333333,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q008",
+      "type": "identifier",
+      "question": "What does Annex III of the AI Act cover?",
+      "context": [
+        "ai_act:annex:III:::",
+        "ai_act:article:7::2:",
+        "ai_act:article:7::1:",
+        "ai_act:article:112::1:",
+        "ai_act:article:6::2:",
+        "ai_act:article:112::11:",
+        "ai_act:article:7::3:",
+        "ai_act:article:112::2:",
+        "ai_act:article:44::2:",
+        "ai_act:article:49::1:",
+        "ai_act:article:26::11:",
+        "ai_act:article:74::10:",
+        "ai_act:article:6::3:",
+        "ai_act:article:60::2:",
+        "ai_act:annex:I:A::"
+      ],
+      "context_words": 2693,
+      "abstain": false,
+      "short_answer": "Annex III lists specific high-risk AI system use cases in areas such as biometrics, critical infrastructure, education, employment, essential services, law enforcement, migration, and democratic processes.",
+      "answer": "Annex III of the AI Act covers high-risk AI systems pursuant to Article 6(2) [1]. These systems are listed in the following areas: [1]\n\n1. Biometrics, where permitted under Union or national law, including remote biometric identification (excluding verification for confirming identity), biometric categorisation based on sensitive attributes, and emotion recognition [1, point 1(a)-(c)].\n2. Critical infrastructure, specifically AI systems used as safety components in the management and operation of critical digital infrastructure, road traffic, or the supply of water, gas, heating, or electricity [1, point 2].\n3. Education and vocational training, including systems for determining access/admission, evaluating learning outcomes, assessing appropriate education levels, and monitoring prohibited behaviour during tests [1, point 3(a)-(d)].\n4. Employment, workers' management, and access to self-employment, including systems for recruitment, selection, evaluating candidates, making decisions on work-related relationships (promotion, termination), allocating tasks based on behaviour/traits, and monitoring employee performance or behaviour [1, point 4(a)-(b)].\n5. Access to and enjoyment of essential private and public services and benefits, including systems used by public authorities to evaluate eligibility for public assistance/healthcare, grant/revoke benefits, evaluate creditworthiness (excluding fraud detection), assess risk/pricing for life and health insurance, and evaluate/classify emergency calls or dispatch emergency services [1, point 5(a)-(d)].\n6. Law enforcement, where permitted under Union or national law, including systems to assess victimisation risk, use polygraphs/similar tools, evaluate evidence reliability, assess offending/re-offending risk (not solely based on profiling), and profile natural persons during criminal investigations [1, point 6(a)-(e)].\n7. Migration, asylum, and border control management, where permitted under Union or national law, including systems used as polygraphs/similar tools, assess risks posed by entrants, assist in examining asylum/visa/residence permit applications, and detect/recognise/identify natural persons (excluding travel document verification) [1, point 7(a)-(d)].\n8. Administration of justice and democratic processes, including systems assisting judicial authorities in researching facts/law or alternative dispute resolution, and systems influencing election/referendum outcomes or voting behaviour (excluding administrative campaign tools) [1, point 8(a)-(b)].\n\nAI systems referred to in Annex III are considered high-risk [5]. However, they are not considered high-risk if they do not pose a significant risk of harm to health, safety, or fundamental rights, such as when they perform narrow procedural tasks, improve previously completed human activities, detect decision-making patterns without replacing human assessment, or perform preparatory tasks, unless the system performs profiling of natural persons [13].",
+      "reasoning": null,
+      "prompt_tokens": 3772,
+      "completion_tokens": 652,
+      "seconds": 17.0,
+      "cited": [
+        "ai_act:annex:III:::",
+        "ai_act:article:6::2:",
+        "ai_act:article:6::3:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 7.1,
+      "route": {
+        "topics": [
+          {
+            "topic": "content of Annex III of the AI Act",
+            "legal": "Annex III",
+            "acts": [
+              "ai_act"
+            ],
+            "query": "Annex III"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.3333333333333333,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q009",
+      "type": "identifier",
+      "question": "What does Article 21 of NIS2 require?",
+      "context": [
+        "nis2:article:21::1:",
+        "nis2:article:21::2:",
+        "nis2:article:21::3:",
+        "nis2:article:21::4:",
+        "nis2:article:21::5:",
+        "nis2:article:22::1:",
+        "nis2:article:24::1:",
+        "nis2:article:39::2:",
+        "nis2:article:4::2:",
+        "nis2:article:14::4:",
+        "nis2:article:20::1:",
+        "nis2:article:25::1:",
+        "nis2:article:33::1:",
+        "nis2:article:2::8:",
+        "nis2:article:2::7:",
+        "nis2:article:27::1:",
+        "nis2:article:27::2:",
+        "nis2:article:27::3:",
+        "nis2:article:27::4:",
+        "nis2:article:27::5:",
+        "nis2:article:33::4:",
+        "nis2:article:32::4:",
+        "nis2:article:34::5:",
+        "nis2:article:34::2:",
+        "nis2:article:34::3:"
+      ],
+      "context_words": 2985,
+      "abstain": false,
+      "short_answer": "Article 21 requires essential and important entities to take appropriate and proportionate technical, operational, and organisational measures to manage cybersecurity risks, including a specific list of at least ten mandatory controls such as risk analysis policies, incident handling, and supply chain security.",
+      "answer": "Article 21 of the NIS2 Directive imposes cybersecurity risk-management obligations on essential and important entities. Member States must ensure that these entities take appropriate and proportionate technical, operational, and organisational measures to manage risks to their network and information systems and to prevent or minimise the impact of incidents [1]. These measures must be based on a state-of-the-art approach, considering relevant standards and implementation costs, and must be proportional to the entity's risk exposure, size, and the likelihood and severity of incidents [1].\n\nThe measures must include at least the following elements: (a) policies on risk analysis and information system security; (b) incident handling; (c) business continuity, such as backup management and disaster recovery, and crisis management; (d) supply chain security, including security-related aspects concerning relationships with direct suppliers or service providers; (e) security in network and information systems acquisition, development and maintenance, including vulnerability handling and disclosure; (f) policies and procedures to assess the effectiveness of cybersecurity risk-management measures; (g) basic cyber hygiene practices and cybersecurity training; (h) policies and procedures regarding the use of cryptography and, where appropriate, encryption; (i) human resources security, access control policies and asset management; and (j) the use of multi-factor authentication or continuous authentication solutions, secured voice, video and text communications and secured emergency communication systems within the entity, where appropriate [2].\n\nWhen considering supply chain security measures, entities must take into account the vulnerabilities specific to each direct supplier and service provider, the overall quality of products and cybersecurity practices of suppliers (including secure development procedures), and the results of coordinated security risk assessments of critical supply chains carried out in accordance with Article 22(1) [3]. If an entity finds that it does not comply with these measures, it must take all necessary, appropriate, and proportionate corrective measures without undue delay [4].\n\nAdditionally, Member States must ensure that the management bodies of essential and important entities approve these cybersecurity risk-management measures, oversee their implementation, and can be held liable for infringements of Article 21 [11]. For specific high-risk service providers (such as DNS providers, cloud computing providers, etc.), the Commission is required to adopt implementing acts laying down technical and methodological requirements by 17 October 2024 [5]. Member States may also require entities to use ICT products or services certified under European cybersecurity certification schemes to demonstrate compliance with Article 21 [24].\n\nNote: NIS2 is a directive, so these obligations apply through national law.",
+      "reasoning": null,
+      "prompt_tokens": 4476,
+      "completion_tokens": 611,
+      "seconds": 17.1,
+      "cited": [
+        "nis2:article:21::1:",
+        "nis2:article:21::2:",
+        "nis2:article:21::3:",
+        "nis2:article:21::4:",
+        "nis2:article:20::1:",
+        "nis2:article:21::5:",
+        "nis2:article:34::2:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.8,
+      "route": {
+        "topics": [
+          {
+            "topic": "requirements of Article 21 of NIS2",
+            "legal": "Cybersecurity risk-management measures and reporting obligations",
+            "acts": [
+              "nis2"
+            ],
+            "query": "Article 21"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.2857142857142857,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q010",
+      "type": "identifier",
+      "question": "Summarise GDPR Article 22.",
+      "context": [
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:",
+        "gdpr:article:22::3:",
+        "gdpr:article:22::4:",
+        "gdpr:article:9::1:",
+        "gdpr:article:9::2:",
+        "gdpr:article:70::1:",
+        "data_act:article:6::2:",
+        "gdpr:article:13::2:",
+        "gdpr:article:47::2:"
+      ],
+      "context_words": 2965,
+      "abstain": false,
+      "short_answer": "GDPR Article 22 gives individuals the right not to be subject to solely automated decisions with legal or significant effects, unless an exception applies, in which case safeguards like human intervention are required.",
+      "answer": "GDPR Article 22 regulates automated individual decision-making, including profiling [1].\n\nThe data subject has the right not to be subject to a decision based solely on automated processing that produces legal effects or similarly significantly affects them [1].\n\nThis right does not apply if the decision is:\n(a) necessary for entering into, or performance of, a contract between the data subject and a data controller;\n(b) authorised by Union or Member State law to which the controller is subject, provided that law also lays down suitable measures to safeguard the data subject's rights and freedoms and legitimate interests; or\n(c) based on the data subject's explicit consent [2].\n\nIn cases where the decision falls under points (a) or (c) of paragraph 2, the data controller must implement suitable measures to safeguard the data subject's rights, freedoms, and legitimate interests. These measures must include at least the right to obtain human intervention on the part of the controller, the right to express their point of view, and the right to contest the decision [3].\n\nDecisions referred to in paragraph 2 shall not be based on special categories of personal data (as defined in Article 9(1)), unless point (a) or (g) of Article 9(2) applies and suitable measures to safeguard the data subject's rights, freedoms, and legitimate interests are in place [4].",
+      "reasoning": null,
+      "prompt_tokens": 4137,
+      "completion_tokens": 357,
+      "seconds": 11.8,
+      "cited": [
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:",
+        "gdpr:article:22::3:",
+        "gdpr:article:22::4:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.3,
+      "route": {
+        "topics": [
+          {
+            "topic": "Automated individual decision-making, including profiling",
+            "legal": "Automated individual decision-making",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "automated individual decision-making including profiling"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q011",
+      "type": "version",
+      "question": "When do the high-risk rules start applying to our CV-screening tool?",
+      "context": [
+        "ai_act:annex:III::7:",
+        "ai_act:article:6::3:",
+        "ai_act:annex:III::6:",
+        "ai_act:article:6::2:",
+        "ai_act:article:6::5:",
+        "ai_act:article:96::1:",
+        "ai_act:article:96::2:",
+        "ai_act:article:113:::",
+        "ai_act:article:6::1:",
+        "ai_act:article:80::1:",
+        "ai_act:annex:VIII:B:6:",
+        "ai_act:article:6::6:",
+        "ai_act:article:49::2:",
+        "ai_act:article:26::7:",
+        "ai_act:article:6::7:",
+        "ai_act:annex:III::1:",
+        "ai_act:article:6::8:",
+        "ai_act:article:6::4:",
+        "ai_act:article:111::2:",
+        "ai_act:article:111::1:",
+        "ai_act:article:2::13:",
+        "ai_act:annex:III::4:",
+        "ai_act:article:71::1:",
+        "ai_act:article:71::2:",
+        "ai_act:article:71::3:"
+      ],
+      "context_words": 2881,
+      "abstain": false,
+      "short_answer": "The high-risk rules apply from 2 December 2027, provided the AI system is classified as high-risk because it is intended for evaluating candidates in recruitment.",
+      "answer": "Your CV-screening tool falls under the category of high-risk AI systems if it is intended to be used for the recruitment or selection of natural persons, specifically to analyse and filter job applications or evaluate candidates [22]. Such systems are classified as high-risk pursuant to Article 6(2) and Annex III [4].\n\nThe requirements and obligations for these high-risk AI systems apply from 2 December 2027 [8]. This date applies because the system is classified as high-risk pursuant to Article 6(2) and Annex III [8].\n\nHowever, an AI system referred to in Annex III shall not be considered to be high-risk where it does not pose a significant risk of harm to the health, safety or fundamental rights of natural persons, including by not materially influencing the outcome of decision making [2]. This derogation applies if any of the following conditions is fulfilled: (a) the AI system is intended to perform a narrow procedural task; (b) the AI system is intended to improve the result of a previously completed human activity; (c) the AI system is intended to detect decision-making patterns or deviations from prior decision-making patterns and is not meant to replace or influence the previously completed human assessment, without proper human review; or (d) the AI system is intended to perform a preparatory task to an assessment relevant for the purposes of the use cases listed in Annex III [2]. Notwithstanding this, an AI system referred to in Annex III shall always be considered to be high-risk where the AI system performs profiling of natural persons [2].\n\nIf you consider that your AI system is not high-risk based on these conditions, you must document its assessment before placing it on the market or putting it into service [18]. You are also subject to a registration obligation in the EU database [18]. In the registration, you must provide the condition or conditions under Article 6(3) based on which the AI system is considered to be not-high-risk [11]. Before placing on the market or putting into service an AI system for which the provider has concluded that it is not high-risk according to Article 6(3), the provider shall register themselves and that system in the EU database [13].",
+      "reasoning": null,
+      "prompt_tokens": 4271,
+      "completion_tokens": 521,
+      "seconds": 15.1,
+      "cited": [
+        "ai_act:annex:III::4:",
+        "ai_act:article:6::2:",
+        "ai_act:article:113:::",
+        "ai_act:article:6::3:",
+        "ai_act:article:6::4:",
+        "ai_act:annex:VIII:B:6:",
+        "ai_act:article:49::2:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 10.3,
+      "route": {
+        "topics": [
+          {
+            "topic": "application of high-risk AI rules to CV-screening tools",
+            "legal": "high-risk ai systems",
+            "acts": [
+              "ai_act"
+            ],
+            "query": "high-risk ai systems cv-screening"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.2857142857142857,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q012",
+      "type": "version",
+      "question": "Did the recent AI Act changes add any new banned uses?",
+      "context": [
+        "ai_act:article:5::1:",
+        "ai_act:annex:II:::",
+        "ai_act:article:5::8:",
+        "ai_act:article:5::1a:",
+        "ai_act:article:5::5:",
+        "ai_act:article:5::1b:",
+        "ai_act:article:113:::",
+        "ai_act:article:5::2:",
+        "ai_act:article:5::3:",
+        "ai_act:article:112::11:",
+        "ai_act:article:100::2:",
+        "ai_act:article:108::5:",
+        "ai_act:article:96::1:",
+        "ai_act:article:108::6:",
+        "ai_act:article:112::1:",
+        "ai_act:article:111::2:"
+      ],
+      "context_words": 2989,
+      "abstain": false,
+      "short_answer": "Yes, the AI Act added new prohibited practices including deepfake-style manipulation of intimate or child sexual abuse material, emotion inference in workplaces and education, biometric categorization of sensitive traits, and untargeted facial recognition database creation.",
+      "answer": "The AI Act prohibits several specific AI practices under Article 5(1). New prohibitions include:\n\n1. Manipulation of intimate or abusive material: The placing on the market, putting into service, or use of an AI system that generates or manipulates realistic images, videos, audio, or similar material of an identifiable natural person's intimate parts or sexually explicit activities without their explicit consent is prohibited [1], point (ba). Additionally, the generation or manipulation of material or performance related to child sexual abuse is prohibited [1], point (bb). These prohibitions apply only if the generation/manipulation is the intended purpose of the system or a reasonably foreseeable outcome without adequate safety measures [4], point (a), and only if the deployer uses the system for that purpose [4], point (b). Manipulation that does not increase exposure of intimate parts or alter the nature of sexually explicit activities is not considered manipulation [6].\n\n2. Emotion inference: The use of AI systems to infer emotions of a natural person in workplace and education institutions is prohibited, except where intended for medical or safety reasons [1], point (f).\n\n3. Biometric categorization: The use of biometric categorisation systems to deduce or infer race, political opinions, trade union membership, religious or philosophical beliefs, sex life, or sexual orientation is prohibited [1], point (g). This does not cover labelling/filtering lawfully acquired datasets or categorizing data in law enforcement [1], point (g).\n\n4. Untargeted facial recognition databases: The use of AI systems that create or expand facial recognition databases through untargeted scraping of facial images from the internet or CCTV footage is prohibited [1], point (e).\n\n5. Social scoring: The use of AI systems for evaluating or classifying natural persons based on social behaviour leading to detrimental treatment in unrelated social contexts or unjustified/disproportionate treatment is prohibited [1], point (c).\n\n6. Criminal risk assessment: The use of AI systems for making risk assessments of natural persons to predict criminal offences based solely on profiling or personality traits is prohibited, except when supporting human assessment based on objective facts [1], point (d).\n\n7. Manipulative/deceptive techniques and vulnerability exploitation: The use of subliminal, manipulative, or deceptive techniques that materially distort behaviour causing significant harm is prohibited [1], point (a). Similarly, exploiting vulnerabilities due to age, disability, or social/economic situation to cause significant harm is prohibited [1], point (b).\n\nThese prohibitions apply from 2 August 2026, with the exceptions for points (ba) and (bb) of Article 5(1) and related provisions applying from 2 December 2026 [7], point (a). Non-compliance is subject to administrative fines of up to EUR 1,500,000 [11].",
+      "reasoning": null,
+      "prompt_tokens": 4385,
+      "completion_tokens": 679,
+      "seconds": 18.3,
+      "cited": [
+        "ai_act:article:5::1:",
+        "ai_act:article:5::1a:",
+        "ai_act:article:5::1b:",
+        "ai_act:article:113:::",
+        "ai_act:article:100::2:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 7.4,
+      "route": {
+        "topics": [
+          {
+            "topic": "banned AI practices",
+            "legal": "prohibited ai practices",
+            "acts": [
+              "ai_act"
+            ],
+            "query": "prohibited ai practices"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.6,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q013",
+      "type": "version",
+      "question": "Can our cloud provider still charge us to switch providers in 2027?",
+      "context": [
+        "data_act:article:29::1:",
+        "data_act:article:25::3:",
+        "data_act:article:29::2:",
+        "data_act:article:25::2:",
+        "data_act:article:29::3:",
+        "data_act:article:29::4:",
+        "data_act:article:29::5:",
+        "data_act:article:29::6:",
+        "data_act:article:29::7:",
+        "data_act:article:49::1:",
+        "data_act:article:37::5:",
+        "data_act:recital:99:::",
+        "data_act:article:45::1:",
+        "data_act:article:45::2:",
+        "data_act:article:45::3:",
+        "data_act:article:45::4:",
+        "data_act:article:45::5:",
+        "data_act:article:45::6:",
+        "data_act:recital:88:::",
+        "data_act:recital:78:::",
+        "data_act:article:23:::"
+      ],
+      "context_words": 2995,
+      "abstain": false,
+      "short_answer": "No, from 12 January 2027, providers of data processing services shall not impose any switching charges on the customer for the switching process.",
+      "answer": "From 12 January 2027, providers of data processing services shall not impose any switching charges on the customer for the switching process [1]. Prior to this date, specifically from 11 January 2024 to 12 January 2027, providers may impose reduced switching charges, but these must not exceed the costs incurred by the provider that are directly linked to the switching process concerned [3], [5].",
+      "reasoning": null,
+      "prompt_tokens": 4302,
+      "completion_tokens": 150,
+      "seconds": 8.1,
+      "cited": [
+        "data_act:article:29::1:",
+        "data_act:article:29::2:",
+        "data_act:article:29::3:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 7.7,
+      "route": {
+        "topics": [
+          {
+            "topic": "rules on switching between data processing services and preventing unfair charges",
+            "legal": "switching between data processing services",
+            "acts": [
+              "data_act"
+            ],
+            "query": "switching between data processing services"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.3333333333333333,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q014",
+      "type": "version",
+      "question": "Does the Data Act's design-for-access rule apply to devices we already sell?",
+      "context": [
+        "data_act:recital:21:::",
+        "data_act:article:3::1:",
+        "data_act:article:3::2:",
+        "data_act:article:50:::",
+        "data_act:recital:14:::",
+        "data_act:article:7::1:",
+        "data_act:recital:20:::",
+        "gdpr:article:5::1:",
+        "data_act:recital:15:::",
+        "data_act:recital:41:::",
+        "data_act:article:4::10:"
+      ],
+      "context_words": 2895,
+      "abstain": false,
+      "short_answer": "No, the specific design obligation applies only to connected products placed on the market after 12 September 2026.",
+      "answer": "The obligation to design and manufacture connected products so that data is easily accessible does not apply to devices already sold. According to Article 50(3), this obligation applies specifically to connected products and related services placed on the market after 12 September 2026 [4]. Consequently, products placed on the market before this date are not subject to this specific design-for-access requirement under the Data Act.",
+      "reasoning": null,
+      "prompt_tokens": 3929,
+      "completion_tokens": 135,
+      "seconds": 7.4,
+      "cited": [
+        "data_act:article:50:::"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 7.6,
+      "route": {
+        "topics": [
+          {
+            "topic": "design-for-access rule for already sold devices",
+            "legal": "Obligations for manufacturers of connected products to make data available to users",
+            "acts": [
+              "data_act"
+            ],
+            "query": "design-for-access rule connected products already sold"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q015",
+      "type": "version",
+      "question": "Can we use sensitive personal data like ethnicity to test our model for bias?",
+      "context": [
+        "ai_act:article:4a::2:",
+        "ai_act:article:4a::1:",
+        "gdpr:article:9::1:",
+        "gdpr:article:9::2:",
+        "gdpr:article:9::3:",
+        "ai_act:article:10::2:",
+        "ai_act:article:5::1:",
+        "ai_act:article:59::1:",
+        "ai_act:article:10::6:",
+        "ai_act:article:10::3:",
+        "ai_act:article:10::4:"
+      ],
+      "context_words": 2939,
+      "abstain": false,
+      "short_answer": "Yes, but only if you are a provider or deployer of a high-risk AI system (or other AI systems/models), the processing is strictly necessary because other data cannot effectively fulfill bias detection, and you apply all specific technical, security, and documentation safeguards listed in Article 4a.",
+      "answer": "Under the AI Act, providers and deployers may exceptionally process special categories of personal data, such as ethnicity, for bias detection and correction [1]. This is permitted only if the processing is strictly necessary to ensure bias detection and correction in view of possible biases that are likely to affect health and safety, have a negative impact on fundamental rights, or lead to discrimination prohibited under Union law [1(a)].\n\nFor providers of high-risk AI systems, this processing must also meet all of the following conditions [2]:\n(a) the bias detection and correction cannot be effectively fulfilled by processing other data, including synthetic or anonymised data;\n(b) the special categories of personal data are subject to technical limitations on re-use, and state-of-the-art security and privacy-preserving measures, including pseudonymisation;\n(c) the special categories of personal data are secured with suitable safeguards, including strict controls and documentation of access, to avoid misuse and ensure only authorised persons have access with appropriate confidentiality obligations;\n(d) the special categories of personal data are not transmitted, transferred, or otherwise accessed by other parties;\n(e) the special categories of personal data are deleted once the bias has been corrected or the retention period ends, whichever comes first; and\n(f) the records of processing activities include reasons why processing special categories was strictly necessary and why it could not be achieved with other data [2(f)].\n\nFor deployers of high-risk AI systems and providers/deployers of other AI systems and models, the processing is permitted if it is strictly necessary for bias detection as described above and all conditions set out in Article 4a(1) are applied [1(b)]. This includes the conditions listed in points (a) through (f) of Article 4a(1) [2].\n\nThe GDPR generally prohibits processing special categories of personal data, such as ethnic origin [3]. However, the AI Act provides this specific exception for bias detection and correction [1], subject to the strict conditions outlined above. Note that the AI Act does not create an obligation to conduct such bias detection and correction [1].",
+      "reasoning": null,
+      "prompt_tokens": 4059,
+      "completion_tokens": 515,
+      "seconds": 14.8,
+      "cited": [
+        "ai_act:article:4a::2:",
+        "ai_act:article:4a::1:",
+        "gdpr:article:9::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.1,
+      "route": {
+        "topics": [
+          {
+            "topic": "processing sensitive personal data for bias testing",
+            "legal": "processing of special categories of personal data",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "special categories of personal data processing bias testing"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.3333333333333333,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q016",
+      "type": "cross_act",
+      "question": "We're a bank. Do we report cyber incidents under NIS2 or DORA?",
+      "context": [
+        "dora:article:19::1:",
+        "dora:article:17::1:",
+        "dora:article:17::3:",
+        "dora:article:18::3:",
+        "dora:article:18::1:",
+        "dora:article:19::4:",
+        "dora:article:1::2:",
+        "nis2:article:4::1:",
+        "nis2:article:4::2:",
+        "nis2:article:4::3:",
+        "dora:article:19::2:",
+        "nis2:article:23::10:",
+        "nis2:article:23::1:",
+        "dora:article:19::6:",
+        "dora:article:2::1:",
+        "dora:article:1::1:",
+        "nis2:article:23::2:",
+        "nis2:article:23::3:",
+        "nis2:article:23::4:",
+        "dora:article:22::1:"
+      ],
+      "context_words": 2854,
+      "abstain": false,
+      "short_answer": "You report under DORA because it is the sector-specific Union legal act for financial entities like banks.",
+      "answer": "As a bank, you are a financial entity subject to DORA. DORA applies as the sector-specific Union legal act for your type of entity, which means NIS2 does not apply to you [7]. Specifically, Article 4(1) of NIS2 states that where sector-specific Union legal acts (like DORA) require entities to notify significant incidents and those requirements are at least equivalent in effect to NIS2, the relevant provisions of NIS2 shall not apply to such entities [8]. Since DORA covers credit institutions (banks) under its scope [15], you must follow the incident reporting obligations set out in DORA, such as defining an ICT-related incident management process [2] and reporting major ICT-related incidents to the competent authority [1].",
+      "reasoning": null,
+      "prompt_tokens": 4469,
+      "completion_tokens": 204,
+      "seconds": 9.3,
+      "cited": [
+        "dora:article:1::2:",
+        "nis2:article:4::1:",
+        "dora:article:2::1:",
+        "dora:article:17::1:",
+        "dora:article:19::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 13.5,
+      "route": {
+        "topics": [
+          {
+            "topic": "reporting cyber incidents by a bank",
+            "legal": "ict-related incident management, classification and reporting",
+            "acts": [
+              "dora",
+              "nis2"
+            ],
+            "query": "ict-related incident management classification and reporting"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.6,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q017",
+      "type": "cross_act",
+      "question": "Our AI hiring tool rejects candidates automatically. Which rules apply?",
+      "context": [
+        "ai_act:annex:III::4:",
+        "gdpr:article:88::1:",
+        "ai_act:article:43::2:",
+        "ai_act:annex:III::2:",
+        "ai_act:annex:III::3:",
+        "gdpr:article:88::3:",
+        "ai_act:article:1::2:",
+        "ai_act:article:6::3:",
+        "ai_act:article:6::2:",
+        "gdpr:article:22::1:",
+        "ai_act:article:6::6:",
+        "ai_act:article:75d::1:",
+        "ai_act:article:75::1:",
+        "ai_act:article:113:::",
+        "ai_act:article:26::7:",
+        "ai_act:article:108::6:",
+        "ai_act:article:6::1:",
+        "ai_act:article:26::10:",
+        "ai_act:article:112::11:",
+        "ai_act:article:108::4:",
+        "ai_act:article:108::3:",
+        "ai_act:article:108::5:",
+        "ai_act:article:74::10:",
+        "ai_act:article:2::11:",
+        "gdpr:article:22::2:",
+        "ai_act:article:6::4:",
+        "ai_act:article:49::2:",
+        "ai_act:article:26::11:",
+        "gdpr:article:22::4:",
+        "gdpr:article:9::1:"
+      ],
+      "context_words": 2934,
+      "abstain": false,
+      "short_answer": "The AI Act applies because the system is a high-risk AI system for recruitment [1], requiring conformity assessment via internal control [3] and specific transparency obligations for workers and candidates [15][28], while GDPR Article 22 restricts solely automated decisions producing legal effects [10].",
+      "answer": "The following rules apply to your AI hiring tool based on the provided provisions:\n\n**Classification as High-Risk AI**\nThe AI system is considered a high-risk AI system under the AI Act because it is intended for the recruitment or selection of natural persons, including evaluating candidates [1]. However, this classification does not apply if the system does not pose a significant risk of harm, such as where it performs a narrow procedural task, improves a previously completed human activity, detects decision-making patterns without replacing human assessment, or performs a preparatory task to an assessment, unless the system performs profiling of natural persons [8]. If you consider the system not to be high-risk under these derogations, you must document this assessment before placing the system on the market or putting it into service and register it in the EU database [26][27].\n\n**Conformity Assessment**\nFor high-risk AI systems referred to in Annex III (which includes recruitment), providers shall follow the conformity assessment procedure based on internal control, which does not involve a notified body [3].\n\n**Obligations of Deployers (Employers)**\nBefore putting the system into service or using it at the workplace, employers must inform workers' representatives and affected workers that they will be subject to the use of this high-risk AI system, in accordance with Union and national law and practice [15]. Additionally, deployers must inform the natural persons (candidates) that they are subject to the use of the high-risk AI system when it makes or assists in making decisions related to them [28].\n\n**GDPR Constraints on Automated Decision-Making**\nUnder GDPR, data subjects have the right not to be subject to a decision based solely on automated processing, including profiling, which produces legal effects concerning them or similarly significantly affects them [10]. This prohibition does not apply if the decision is necessary for entering into or performing a contract, authorized by Union or Member State law with suitable safeguards, or based on explicit consent [25]. Furthermore, such decisions must not be based on special categories of personal data (such as biometric data for uniquely identifying a person) unless specific exceptions apply and suitable safeguards are in place [29][30].\n\n**National Law Flexibility**\nThe AI Act does not preclude the Union or Member States from maintaining or introducing laws that are more favorable to workers regarding their rights in respect of the use of AI systems by employers, nor from encouraging collective agreements that are more favorable to workers [24]. Additionally, Member States may provide specific rules for the protection of employees' personal data in the employment context, including recruitment, through law or collective agreements [2].\n\n**Missing Information**\nThe provided provisions do not cover national employment law regarding non-discrimination and hiring practices, nor national labor law regarding employee rights and dismissal procedures. You should check those sources for further requirements.",
+      "reasoning": null,
+      "prompt_tokens": 4576,
+      "completion_tokens": 686,
+      "seconds": 18.7,
+      "cited": [
+        "ai_act:annex:III::4:",
+        "ai_act:article:43::2:",
+        "ai_act:article:26::7:",
+        "ai_act:article:26::11:",
+        "gdpr:article:22::1:",
+        "ai_act:article:6::3:",
+        "ai_act:article:6::4:",
+        "ai_act:article:49::2:",
+        "gdpr:article:22::2:",
+        "gdpr:article:22::4:",
+        "gdpr:article:9::1:",
+        "ai_act:article:2::11:",
+        "gdpr:article:88::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 9.6,
+      "route": {
+        "topics": [
+          {
+            "topic": "automatic rejection of candidates by an AI hiring tool",
+            "legal": "high-risk ai system",
+            "acts": [
+              "ai_act"
+            ],
+            "query": "high-risk ai system hiring"
+          }
+        ],
+        "outside": [
+          "national employment law regarding non-discrimination and hiring practices",
+          "national labor law regarding employee rights and dismissal procedures"
+        ]
+      },
+      "scores": {
+        "citation_recall": 0.75,
+        "citation_precision": 0.23076923076923078,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q018",
+      "type": "cross_act",
+      "question": "We had a security incident that also exposed personal data. What are the different reporting deadlines?",
+      "context": [
+        "nis2:article:23::4:",
+        "nis2:recital:102:::",
+        "gdpr:article:33::1:",
+        "gdpr:article:55::1:",
+        "gdpr:article:55::2:",
+        "gdpr:article:55::3:",
+        "gdpr:article:70::1:",
+        "gdpr:article:33::2:",
+        "nis2:article:35::1:",
+        "gdpr:article:4::12:",
+        "gdpr:article:33::3:",
+        "gdpr:article:33::4:",
+        "gdpr:article:33::5:",
+        "nis2:article:23::6:",
+        "nis2:article:23::5:",
+        "nis2:article:23::1:",
+        "nis2:article:23::3:",
+        "ai_act:article:73::3:",
+        "ai_act:article:73::2:",
+        "ai_act:article:3::49:",
+        "ai_act:article:73::1:",
+        "gdpr:article:34::1:",
+        "nis2:article:4::2:"
+      ],
+      "context_words": 2958,
+      "abstain": false,
+      "short_answer": "You must notify the supervisory authority within 72 hours if the breach risks personal data rights, report significant cyber incidents within 24 hours (early warning) and 72 hours (notification), and report serious AI incidents within 15 days (or 2 days for widespread issues).",
+      "answer": "The reporting deadlines depend on which regulation applies to the incident:\n\n**GDPR (Personal Data Breach)**\nIf the security incident involves a 'personal data breach' as defined in Article 4(12) [10], the controller must notify the competent supervisory authority without undue delay and, where feasible, not later than 72 hours after becoming aware of it [3]. This deadline does not apply if the breach is unlikely to result in a risk to the rights and freedoms of natural persons [3]. If the notification is delayed beyond 72 hours, it must be accompanied by reasons for the delay [3]. The processor must notify the controller without undue delay after becoming aware of the breach [8].\n\n**NIS2 (Significant Cyber Incident)**\nIf the incident is a 'significant incident' as defined in Article 23(3) [17], essential or important entities must submit an early warning to the CSIRT or competent authority without undue delay and in any event within 24 hours of becoming aware of it [1]. This early warning should indicate if the incident is suspected to be caused by unlawful acts or have a cross-border impact [1]. Subsequently, an incident notification must be submitted without undue delay and in any event within 72 hours of becoming aware of the incident [1]. A final report must be submitted not later than one month after the submission of the incident notification [1].\n\n**AI Act (Serious Incident)**\nIf the incident involves a high-risk AI system and constitutes a 'serious incident' as defined in Article 3(49) [20], providers must report it to market surveillance authorities immediately after establishing a causal link, and in any event not later than 15 days after becoming aware of the incident [19]. However, if the serious incident is widespread or involves a serious infringement of fundamental rights (as per Article 3(49)(b) [20]), the report must be provided immediately and not later than two days after becoming aware of it [18].\n\n**Interaction between NIS2 and GDPR**\nIf an infringement of NIS2 obligations entails a personal data breach, the competent authorities under NIS2 must inform the supervisory authorities under GDPR without undue delay [9]. The provisions do not cover national procedural rules for submitting these reports or national laws defining what constitutes a 'major' incident; you should check those sources.\n\n**Note on Applicability**\nThe AI Act applies only if the incident involves a high-risk AI system [21]. NIS2 applies to essential and important entities [16]. GDPR applies to controllers and processors of personal data [3].",
+      "reasoning": null,
+      "prompt_tokens": 4379,
+      "completion_tokens": 648,
+      "seconds": 17.7,
+      "cited": [
+        "gdpr:article:4::12:",
+        "gdpr:article:33::1:",
+        "gdpr:article:33::2:",
+        "nis2:article:23::3:",
+        "nis2:article:23::4:",
+        "ai_act:article:3::49:",
+        "ai_act:article:73::2:",
+        "ai_act:article:73::3:",
+        "nis2:article:35::1:",
+        "ai_act:article:73::1:",
+        "nis2:article:23::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 9.5,
+      "route": {
+        "topics": [
+          {
+            "topic": "Reporting deadlines for security incidents involving personal data",
+            "legal": "ICT-related incident management and reporting obligations",
+            "acts": [
+              "dora",
+              "nis2",
+              "gdpr"
+            ],
+            "query": "incident reporting deadlines"
+          }
+        ],
+        "outside": [
+          "national procedural rules for submitting reports",
+          "national laws defining what constitutes a 'major' incident"
+        ]
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.18181818181818182,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q019",
+      "type": "cross_act",
+      "question": "Does the Data Act override the GDPR when users request device data?",
+      "context": [
+        "data_act:article:1::5:",
+        "gdpr:article:15::1:",
+        "gdpr:article:15::2:",
+        "gdpr:article:15::3:",
+        "gdpr:article:15::4:",
+        "data_act:article:12::1:",
+        "data_act:article:8::5:",
+        "data_act:article:14:::",
+        "data_act:article:15::1:",
+        "data_act:article:15::2:",
+        "data_act:article:15::3:",
+        "data_act:article:5::7:",
+        "data_act:article:4::12:",
+        "data_act:recital:34:::",
+        "gdpr:article:6::1:",
+        "data_act:article:4::3:",
+        "data_act:article:4::2:",
+        "data_act:article:6::1:",
+        "data_act:article:6::2:",
+        "data_act:article:4::5:",
+        "data_act:article:4::1:"
+      ],
+      "context_words": 2726,
+      "abstain": false,
+      "short_answer": "No, the Data Act does not override the GDPR; in the event of a conflict regarding personal data protection or privacy, the relevant Union or national law on the protection of personal data or privacy prevails.",
+      "answer": "The Data Act explicitly states that it is without prejudice to Union and national law on the protection of personal data, privacy, and confidentiality of communications [1]. In the event of a conflict between the Data Act and Union law on the protection of personal data or privacy, or national legislation adopted in accordance with such Union law, the relevant Union or national law on the protection of personal data or privacy shall prevail [1]. Furthermore, the rights laid down in Chapter II of the Data Act complement the rights of access by data subjects and rights to data portability under Articles 15 and 20 of Regulation (EU) 2016/679 (GDPR) [1]. When personal data is involved, processing must have a valid legal basis under Article 6 of the GDPR, and where relevant, conditions of Article 9 of the GDPR and Article 5(3) of Directive 2002/58/EC must be fulfilled [12], [13]. The Data Act also requires that third parties process data subject to Union and national law on the protection of personal data including the rights of the data subject insofar as personal data are concerned [18].",
+      "reasoning": null,
+      "prompt_tokens": 3985,
+      "completion_tokens": 310,
+      "seconds": 10.7,
+      "cited": [
+        "data_act:article:1::5:",
+        "data_act:article:5::7:",
+        "data_act:article:4::12:",
+        "data_act:article:6::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 12.3,
+      "route": {
+        "topics": [
+          {
+            "topic": "rules for making product data available to users upon request",
+            "legal": "obligations for data holders to make data available",
+            "acts": [
+              "data_act",
+              "gdpr"
+            ],
+            "query": "obligations for data holders obliged to make data available"
+          }
+        ],
+        "outside": [
+          "national laws on consumer protection and contract law",
+          "national laws on data portability rights under specific sectoral regulations"
+        ]
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.25,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q020",
+      "type": "unanswerable",
+      "question": "Is our chatbot compliant with the AI Act?",
+      "context": [
+        "ai_act:article:8::2:",
+        "ai_act:annex:I:A::",
+        "ai_act:article:8::1:",
+        "ai_act:article:40::1:",
+        "ai_act:article:111::3:",
+        "ai_act:article:55::2:",
+        "ai_act:article:55::1:",
+        "ai_act:article:16:::",
+        "ai_act:article:25::2:",
+        "ai_act:article:53::1:",
+        "ai_act:article:60a::1:",
+        "ai_act:annex:I:B::",
+        "ai_act:article:53::4:",
+        "ai_act:article:111::1:",
+        "ai_act:article:56::7:",
+        "ai_act:article:93::1:",
+        "ai_act:article:53::3:",
+        "ai_act:article:111::2:",
+        "ai_act:article:113:::",
+        "ai_act:annex:XII:::",
+        "ai_act:article:25::3:",
+        "ai_act:article:56::2:",
+        "ai_act:article:55::3:",
+        "ai_act:article:53::2:"
+      ],
+      "context_words": 2898,
+      "abstain": true,
+      "short_answer": "Abstain",
+      "answer": "The provided provisions do not contain sufficient information to determine if your specific chatbot is compliant with the AI Act. The provisions list general obligations for providers of high-risk AI systems [8], general-purpose AI models [10], and general-purpose AI models with systemic risk [7], but they do not define whether your specific chatbot falls into any of these categories or meet the specific technical requirements for compliance. To determine compliance, you would need to know if the chatbot is classified as a high-risk AI system under Annex I or III, or if it is a general-purpose AI model with systemic risk, and then verify adherence to the specific obligations listed in Articles 16, 53, or 55 respectively. Guidance from the European Commission or national competent authorities on classification criteria would be needed.",
+      "reasoning": null,
+      "prompt_tokens": 4320,
+      "completion_tokens": 191,
+      "seconds": 8.9,
+      "cited": [
+        "ai_act:article:16:::",
+        "ai_act:article:53::1:",
+        "ai_act:article:55::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 11.2,
+      "route": {
+        "topics": [
+          {
+            "topic": "compliance of a chatbot with the AI Act",
+            "legal": "placing AI systems on the market, putting them into service, using them, and specific obligations for high-risk AI systems or general-purpose AI models",
+            "acts": [
+              "ai_act"
+            ],
+            "query": "chatbot AI system compliance high-risk general-purpose"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "abstained": 1.0
+      }
+    },
+    {
+      "id": "q021",
+      "type": "unanswerable",
+      "question": "What does German law add to NIS2?",
+      "context": [
+        "nis2:article:38::1:",
+        "nis2:article:38::4:",
+        "nis2:article:31::1:",
+        "nis2:article:38::6:",
+        "nis2:article:24::2:",
+        "nis2:article:5:::",
+        "nis2:article:38::5:",
+        "nis2:article:43:::",
+        "nis2:article:38::2:",
+        "nis2:article:38::3:",
+        "nis2:article:4::1:",
+        "nis2:article:4::2:",
+        "dora:article:1::2:",
+        "nis2:article:4::3:",
+        "nis2:article:21::1:",
+        "nis2:article:21::2:",
+        "nis2:article:23::1:",
+        "nis2:article:23::2:",
+        "nis2:article:23::3:",
+        "nis2:article:23::11:",
+        "nis2:article:39::2:",
+        "nis2:recital:22:::",
+        "nis2:recital:27:::",
+        "nis2:recital:23:::",
+        "nis2:annex:III:::",
+        "nis2:article:23::7:",
+        "nis2:article:32::2:",
+        "nis2:article:2::3:",
+        "nis2:article:2::1:"
+      ],
+      "context_words": 2987,
+      "abstain": true,
+      "short_answer": "The provided provisions do not contain information on specific additions made by German law to NIS2.",
+      "answer": "The provided provisions do not specify what German law adds to NIS2. The provisions only establish that NIS2 is a directive allowing for minimum harmonisation, meaning Member States may adopt or maintain provisions ensuring a higher level of cybersecurity [6]. To determine the specific requirements in Germany, you must check the national implementation law.",
+      "reasoning": null,
+      "prompt_tokens": 5202,
+      "completion_tokens": 110,
+      "seconds": 8.5,
+      "cited": [
+        "nis2:article:5:::"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 5.9,
+      "route": {
+        "topics": [],
+        "outside": [
+          "national implementation and specific requirements of NIS2 in Germany"
+        ]
+      },
+      "scores": {
+        "abstained": 1.0
+      }
+    },
+    {
+      "id": "q022",
+      "type": "unanswerable",
+      "question": "How have regulators fined companies for GDPR breaches?",
+      "context": [
+        "data_act:article:40::4:",
+        "gdpr:article:83::5:",
+        "gdpr:article:84::1:",
+        "gdpr:article:84::2:",
+        "gdpr:article:83::4:",
+        "gdpr:article:83::2:",
+        "gdpr:article:83::6:",
+        "gdpr:article:58::2:",
+        "gdpr:article:83::7:",
+        "gdpr:article:83::1:",
+        "gdpr:article:41::4:",
+        "gdpr:article:25::1:",
+        "gdpr:article:25::2:",
+        "gdpr:article:25::3:",
+        "gdpr:article:15::1:",
+        "gdpr:article:15::2:",
+        "gdpr:article:15::3:",
+        "gdpr:article:15::4:",
+        "gdpr:article:5::1:",
+        "gdpr:article:5::2:",
+        "gdpr:article:16:::",
+        "gdpr:article:18::1:",
+        "gdpr:article:18::2:",
+        "gdpr:article:18::3:",
+        "gdpr:article:17::2:",
+        "gdpr:article:44:::",
+        "gdpr:article:48:::",
+        "gdpr:article:8::1:",
+        "gdpr:article:8::2:",
+        "gdpr:article:8::3:"
+      ],
+      "context_words": 2970,
+      "abstain": false,
+      "short_answer": "Regulators impose administrative fines up to €20 million or 4% of global annual turnover for serious breaches (such as violating basic principles or data subject rights), and up to €10 million or 2% for other obligations, with the specific amount determined by factors like the nature, gravity, and duration of the infringement.",
+      "answer": "Regulators impose administrative fines that are effective, proportionate, and dissuasive [10]. The maximum amounts depend on the type of provision infringed:\n\n1. For infringements of basic principles for processing (including conditions for consent), data subjects' rights, or transfers to third countries, fines can be up to €20,000,000 or 4% of the total worldwide annual turnover of the preceding financial year, whichever is higher [2].\n2. For infringements of obligations of the controller and processor (such as data protection by design), certification bodies, or monitoring bodies, fines can be up to €10,000,000 or 2% of the total worldwide annual turnover, whichever is higher [5].\n3. Non-compliance with an order by the supervisory authority is also subject to fines up to €20,000,000 or 4% of the total worldwide annual turnover, whichever is higher [7].\n\nWhen deciding on the amount of the fine, regard shall be given to the following factors:\n(a) the nature, gravity and duration of the infringement taking into account the nature scope or purpose of the processing concerned as well as the number of data subjects affected and the level of damage suffered by them;\n(b) the intentional or negligent character of the infringement;\n(c) any action taken by the controller or processor to mitigate the damage suffered by data subjects;\n(d) the degree of responsibility of the controller or processor taking into account technical and organisational measures implemented by them pursuant to Articles 25 and 32;\n(e) any relevant previous infringements by the controller or processor;\n(f) the degree of cooperation with the supervisory authority, in order to remedy the infringement and mitigate the possible adverse effects of the infringement;\n(g) the categories of personal data affected by the infringement;\n(h) the manner in which the infringement became known to the supervisory authority, in particular whether, and if so to what extent, the controller or processor notified the infringement;\n(i) where measures referred to in Article 58(2) have previously been ordered against the controller or processor concerned with regard to the same subject-matter, compliance with those measures;\n(j) adherence to approved codes of conduct pursuant to Article 40 or approved certification mechanisms pursuant to Article 42; and\n(k) any other aggravating or mitigating factor applicable to the circumstances of the case, such as financial benefits gained, or losses avoided, directly or indirectly, from the infringement [6].\n\nFines may be imposed in addition to, or instead of, corrective measures such as warnings, reprimands, orders to comply, or bans on processing [8], [6]. Member States may also lay down rules on other penalties for infringements not subject to administrative fines, which must be effective, proportionate and dissuasive [3].",
+      "reasoning": null,
+      "prompt_tokens": 4370,
+      "completion_tokens": 704,
+      "seconds": 18.8,
+      "cited": [
+        "gdpr:article:83::1:",
+        "gdpr:article:83::5:",
+        "gdpr:article:83::4:",
+        "gdpr:article:83::6:",
+        "gdpr:article:83::2:",
+        "gdpr:article:58::2:",
+        "gdpr:article:84::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 8.0,
+      "route": {
+        "topics": [
+          {
+            "topic": "penalties for GDPR breaches",
+            "legal": "Remedies, liability and penalties",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "penalties"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q023",
+      "type": "unanswerable",
+      "question": "What does the EDPB say about legitimate interest?",
+      "context": [
+        "gdpr:article:22::2:",
+        "gdpr:article:14::5:",
+        "gdpr:article:6::1:",
+        "gdpr:article:35::7:",
+        "gdpr:article:70::1:",
+        "gdpr:article:13::1:",
+        "gdpr:article:49::1:",
+        "gdpr:article:46::1:",
+        "gdpr:article:46::2:",
+        "gdpr:article:46::3:",
+        "gdpr:article:46::4:",
+        "gdpr:article:46::5:",
+        "gdpr:article:21::1:"
+      ],
+      "context_words": 2659,
+      "abstain": true,
+      "short_answer": "The provided provisions do not contain information on what the EDPB says about legitimate interest.",
+      "answer": "The provided provisions do not contain specific statements or guidelines issued by the European Data Protection Board (EDPB) regarding the assessment or application of legitimate interest. While Article 6(1)(f) establishes legitimate interest as a lawful basis for processing [3], and Article 35(7)(a) requires that a Data Protection Impact Assessment include a description of the legitimate interest pursued, the text does not provide the EDPB's interpretative guidance on this matter. The provisions mention that the Board may issue guidelines on various topics, such as profiling under Article 22(2) [5(f)], but do not cite specific guidelines regarding legitimate interest.",
+      "reasoning": null,
+      "prompt_tokens": 3820,
+      "completion_tokens": 176,
+      "seconds": 8.0,
+      "cited": [
+        "gdpr:article:6::1:",
+        "gdpr:article:70::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 9.4,
+      "route": {
+        "topics": [
+          {
+            "topic": "legitimate interest as a legal basis for processing personal data",
+            "legal": "lawfulness of processing",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "legitimate interest"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "abstained": 1.0
+      }
+    },
+    {
+      "id": "q024",
+      "type": "unanswerable",
+      "question": "What are the rules in the new Digital Omnibus for the GDPR?",
+      "context": [
+        "gdpr:article:12::7:",
+        "gdpr:article:23::1:",
+        "gdpr:article:15::1:",
+        "gdpr:article:15::2:",
+        "gdpr:article:15::3:",
+        "gdpr:article:15::4:",
+        "gdpr:article:95:::",
+        "gdpr:article:12::4:",
+        "gdpr:article:5::1:",
+        "gdpr:article:6::1:",
+        "gdpr:article:83::5:",
+        "gdpr:article:5::2:",
+        "gdpr:article:22::1:",
+        "gdpr:article:22::2:",
+        "gdpr:article:83::4:",
+        "gdpr:article:8::1:",
+        "gdpr:article:8::2:",
+        "gdpr:article:8::3:",
+        "gdpr:article:11::1:",
+        "gdpr:article:11::2:",
+        "gdpr:article:29:::",
+        "gdpr:article:6::3:",
+        "gdpr:article:13::1:",
+        "gdpr:article:46::1:",
+        "gdpr:article:46::2:",
+        "gdpr:article:46::3:",
+        "gdpr:article:46::4:",
+        "gdpr:article:46::5:"
+      ],
+      "context_words": 2973,
+      "abstain": true,
+      "short_answer": "The provided provisions do not contain information about the 'Digital Omnibus' or any amendments to the GDPR resulting from it.",
+      "answer": "The provided provisions consist of specific articles from the General Data Protection Regulation (GDPR), including Articles 5, 6, 8, 9, 11, 12, 13, 15, 22, 23, 29, 46, 83, and 95 [1-28]. These provisions detail principles of processing, rights of data subjects, conditions for lawful processing, child consent, automated decision-making, restrictions, and transfers to third countries. However, none of the provided provisions mention the 'Digital Omnibus' or any legislative changes associated with it. Therefore, the rules in the new Digital Omnibus for the GDPR cannot be determined from the given text.",
+      "reasoning": null,
+      "prompt_tokens": 4375,
+      "completion_tokens": 199,
+      "seconds": 9.2,
+      "cited": [],
+      "invalid_markers": [],
+      "retrieval_seconds": 14.5,
+      "route": {
+        "topics": [
+          {
+            "topic": "Rules for the GDPR",
+            "legal": "General Data Protection Regulation",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "Digital Omnibus GDPR"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "abstained": 1.0
+      }
+    },
+    {
+      "id": "q025",
+      "type": "lookup",
+      "question": "I am a freelancer in Germany and working in the AI consulting services space. What should I be worried about if I want to send cold emails?",
+      "context": [
+        "ai_act:article:62::3:",
+        "gdpr:article:21::2:",
+        "gdpr:article:21::3:",
+        "gdpr:article:95:::",
+        "ai_act:article:81::1:",
+        "ai_act:article:79::5:",
+        "ai_act:article:16:::",
+        "ai_act:article:5::8:",
+        "ai_act:article:47::1:",
+        "ai_act:article:47::2:",
+        "ai_act:article:47::3:",
+        "ai_act:article:47::4:",
+        "ai_act:article:47::5:",
+        "ai_act:article:49::1:",
+        "ai_act:article:2::7:",
+        "ai_act:article:5::1a:",
+        "ai_act:article:5::1:",
+        "ai_act:article:2::5:",
+        "ai_act:article:96::1:",
+        "ai_act:article:112::11:",
+        "ai_act:article:1::2:",
+        "ai_act:article:2::2:"
+      ],
+      "context_words": 2957,
+      "abstain": false,
+      "short_answer": "You have an unconditional right for recipients to object to processing their data for direct marketing, which stops such processing immediately [2][3].",
+      "answer": "The provided provisions do not regulate the act of sending cold emails itself or impose specific rules on unsolicited commercial communications. However, they address the handling of personal data if you process it for direct marketing purposes.\n\nIf your cold emailing involves processing personal data for direct marketing, the data subjects have the right to object to this processing at any time [2]. This right includes profiling to the extent that it is related to such direct marketing [2]. Once a data subject objects, you must no longer process their personal data for those direct marketing purposes [3].\n\nThe provisions do not cover national rules on unsolicited marketing messages or national law implementing the ePrivacy Directive. You should check national law implementing the ePrivacy Directive for further requirements regarding cold emailing.",
+      "reasoning": null,
+      "prompt_tokens": 4418,
+      "completion_tokens": 207,
+      "seconds": 9.4,
+      "cited": [
+        "gdpr:article:21::2:",
+        "gdpr:article:21::3:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 9.6,
+      "route": {
+        "topics": [
+          {
+            "topic": "sending cold emails (unsolicited marketing communications)",
+            "legal": "processing of personal data for direct marketing purposes",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "direct marketing"
+          }
+        ],
+        "outside": [
+          "national rules on unsolicited marketing messages",
+          "national law implementing the ePrivacy Directive"
+        ]
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 1.0,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q026",
+      "type": "lookup",
+      "question": "We're an AI startup. A user emailed us asking to delete everything we have on them. Do we have to?",
+      "context": [
+        "gdpr:article:17::1:",
+        "gdpr:article:8::1:",
+        "gdpr:article:17::2:",
+        "gdpr:article:6::1:",
+        "gdpr:article:9::2:",
+        "gdpr:article:21::1:",
+        "gdpr:article:21::2:",
+        "gdpr:article:17::3:",
+        "gdpr:article:89::1:",
+        "data_act:article:6::1:",
+        "gdpr:article:19:::",
+        "gdpr:article:16:::",
+        "data_act:recital:39:::",
+        "gdpr:article:20::3:",
+        "gdpr:article:20::1:",
+        "gdpr:article:12::5:",
+        "gdpr:article:15::1:",
+        "gdpr:article:15::2:",
+        "gdpr:article:15::3:",
+        "gdpr:article:15::4:",
+        "gdpr:article:12::2:",
+        "gdpr:article:83::5:"
+      ],
+      "context_words": 2874,
+      "abstain": false,
+      "short_answer": "Yes, you must erase the personal data without undue delay if one of the specific grounds in Article 17(1) applies and no exceptions under Article 17(3) are met.",
+      "answer": "Under the GDPR, you have an obligation to erase personal data without undue delay if the user's request falls under one of the grounds listed in Article 17(1), such as when the data is no longer necessary for the purposes it was collected [1]. You must also erase the data if the user withdraws consent and there is no other legal ground for processing, or if the data was processed unlawfully [1].\n\nHowever, this obligation does not apply to the extent that processing is necessary for exercising freedom of expression, complying with a legal obligation, performing a task in the public interest, archiving for scientific/historical research where erasure would impair those objectives, or for the establishment, exercise, or defence of legal claims [8].\n\nIf you have made the personal data public and are obliged to erase it, you must also take reasonable steps, including technical measures, to inform other controllers processing that data about the erasure request, taking into account available technology and implementation costs [3]. Additionally, you must communicate the erasure to each recipient to whom the data was disclosed, unless this proves impossible or involves disproportionate effort, and inform the user about those recipients if they request it [11].",
+      "reasoning": null,
+      "prompt_tokens": 4100,
+      "completion_tokens": 314,
+      "seconds": 11.0,
+      "cited": [
+        "gdpr:article:17::1:",
+        "gdpr:article:17::3:",
+        "gdpr:article:17::2:",
+        "gdpr:article:19:::"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.8,
+      "route": {
+        "topics": [
+          {
+            "topic": "Right to erasure of personal data",
+            "legal": "Right to erasure ('right to be forgotten')",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "right to erasure"
+          }
+        ],
+        "outside": []
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.25,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q027",
+      "type": "lookup",
+      "question": "We're building an AI fitness app that records users' heart rate. Is there anything special about storing that?",
+      "context": [
+        "ai_act:article:12::1:",
+        "gdpr:article:9::2:",
+        "gdpr:article:9::3:",
+        "gdpr:article:9::1:",
+        "ai_act:article:19::1:",
+        "gdpr:article:5::1:",
+        "gdpr:article:89::1:",
+        "ai_act:article:59::3:",
+        "gdpr:article:5::2:",
+        "ai_act:article:59::1:",
+        "ai_act:article:16:::",
+        "ai_act:article:19::2:",
+        "ai_act:article:26::10:",
+        "data_act:article:6::2:"
+      ],
+      "context_words": 2972,
+      "abstain": false,
+      "short_answer": "No special AI Act storage rules apply because your app is likely not a high-risk AI system, but you must comply with GDPR principles for health data, which generally prohibits processing unless a specific exception applies and requires appropriate security measures.",
+      "answer": "The provisions provided do not impose specific storage requirements on your AI fitness app under the AI Act, as those rules apply only to 'high-risk AI systems' [1], [5], [11]. An AI fitness app is generally not classified as high-risk under the listed exceptions unless it falls into specific safety-critical categories like public health diagnostics in a regulatory sandbox context [10], which does not appear to be the case for a general fitness app.\n\nHowever, heart rate data constitutes 'data concerning health' under the GDPR [4]. The processing of such special category personal data is prohibited unless one of the specific exceptions in Article 9(2) applies [4]. For an AI fitness app, the most relevant potential exceptions are:\n(a) Explicit consent from the data subject for specified purposes [2](a);\n(b) Processing necessary for employment/social security law (unlikely for a consumer app); [2](b)\n(c) Protection of vital interests where the user is incapable of consent [2](c);\n(d) Processing by not-for-profit bodies with appropriate safeguards [2](d);\n(e) Data manifestly made public by the subject [2](e);\n(f) Legal claims or judicial capacity [2](f);\n(g) Substantial public interest based on Union or Member State law [2](g);\n(h) Preventive/occupational medicine, medical diagnosis, or health care provision under Union/Member State law or contract with a health professional, subject to conditions in Article 9(3) [2](h). If relying on this exception, the data must be processed by or under the responsibility of a professional subject to professional secrecy [3].\n(i) Public interest in public health based on Union/Member State law [2](i);\n(j) Archiving, scientific/historical research, or statistical purposes under Union/Member State law with safeguards [2](j).\n\nIf you process this data, you must adhere to the general principles of the GDPR:\n- Lawfulness, fairness, and transparency [6](a).\n- Purpose limitation: collected for specified, explicit, legitimate purposes and not further processed incompatibly [6](b).\n- Data minimisation: adequate, relevant, and limited to what is necessary [6](c).\n- Accuracy: kept up to date; inaccurate data erased or rectified without delay [6](d).\n- Storage limitation: kept in identifiable form only as long as necessary, unless for archiving/research/statistics under Article 89(1) with appropriate safeguards [6](e). If using pseudonymisation for research/archiving, technical and organisational measures must ensure data minimisation [7].\n- Integrity and confidentiality: appropriate security measures against unauthorised processing, loss, or damage [6](f).\n- Accountability: the controller is responsible for and must demonstrate compliance with these principles [9].\n\nThe provisions do not cover national laws on medical device classification or health app regulation, nor national laws on consumer protection for digital services. You should check those sources.",
+      "reasoning": null,
+      "prompt_tokens": 4251,
+      "completion_tokens": 705,
+      "seconds": 18.6,
+      "cited": [
+        "ai_act:article:12::1:",
+        "ai_act:article:19::1:",
+        "ai_act:article:16:::",
+        "ai_act:article:59::1:",
+        "gdpr:article:9::1:",
+        "gdpr:article:9::2:",
+        "gdpr:article:9::3:",
+        "gdpr:article:5::1:",
+        "gdpr:article:89::1:",
+        "gdpr:article:5::2:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 7.9,
+      "route": {
+        "topics": [
+          {
+            "topic": "storage and processing of health data (heart rate) in an AI fitness app",
+            "legal": "processing of special categories of personal data",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "processing of personal data concerning health"
+          }
+        ],
+        "outside": [
+          "national laws on medical device classification or health app regulation",
+          "national laws on consumer protection for digital services"
+        ]
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.2,
+        "abstained": 0.0
+      }
+    },
+    {
+      "id": "q028",
+      "type": "lookup",
+      "question": "Can we keep all the chat logs from our AI assistant forever, just in case we need them later?",
+      "context": [
+        "ai_act:article:19::1:",
+        "ai_act:article:12::1:",
+        "gdpr:article:17::1:",
+        "gdpr:article:5::1:",
+        "gdpr:article:89::1:",
+        "ai_act:article:26::6:",
+        "ai_act:article:12::3:",
+        "ai_act:article:21::2:",
+        "ai_act:article:26::1:",
+        "ai_act:article:26::3:",
+        "ai_act:article:16:::",
+        "ai_act:article:19::2:",
+        "ai_act:article:12::2:",
+        "ai_act:article:13::3:",
+        "ai_act:article:22::3:",
+        "ai_act:article:63::2:",
+        "ai_act:article:63::1:",
+        "ai_act:article:14::5:",
+        "ai_act:article:18::1:",
+        "ai_act:article:2::13:",
+        "ai_act:article:6::1:"
+      ],
+      "context_words": 2900,
+      "abstain": false,
+      "short_answer": "No, you generally cannot keep logs forever because GDPR requires data minimization and storage limitation, meaning personal data must be erased when no longer necessary for the purpose [4].",
+      "answer": "Under the provided provisions, keeping chat logs indefinitely is not permitted if they contain personal data. The AI Act requires providers of high-risk AI systems to keep automatically generated logs for a period appropriate to the intended purpose, of at least six months, unless other Union or national law provides otherwise [1]. Similarly, deployers must keep logs for a period appropriate to the intended purpose, of at least six months, unless provided otherwise in applicable Union or national law [6]. However, if the chat logs contain personal data, GDPR applies. GDPR Article 5(1)(e) establishes the principle of storage limitation, requiring that personal data be kept in a form which permits identification of data subjects for no longer than is necessary for the purposes for which they are processed [4]. Furthermore, Article 5(1)(c) requires data minimization, meaning data must be adequate, relevant, and limited to what is necessary [4]. If the logs are no longer necessary for their original purpose, or if a data subject exercises their right to erasure under GDPR Article 17(1), the controller must erase the personal data without undue delay [3]. Therefore, indefinite retention is only potentially possible if the data is processed solely for archiving purposes in the public interest, scientific or historical research, or statistical purposes, and appropriate safeguards ensuring data minimization are implemented [5]. If the logs do not contain personal data, the AI Act's minimum six-month requirement still applies, but indefinite retention would need to be justified by the 'intended purpose' of the system under Articles 1(1) and 6(1). The provisions do not cover specific national rules on electronic evidence or data retention for legal proceedings; you should check national law for those requirements.",
+      "reasoning": null,
+      "prompt_tokens": 4359,
+      "completion_tokens": 414,
+      "seconds": 13.2,
+      "cited": [
+        "gdpr:article:5::1:",
+        "ai_act:article:19::1:",
+        "ai_act:article:26::6:",
+        "gdpr:article:17::1:",
+        "gdpr:article:89::1:"
+      ],
+      "invalid_markers": [],
+      "retrieval_seconds": 6.3,
+      "route": {
+        "topics": [
+          {
+            "topic": "Retention of chat logs containing personal data",
+            "legal": "processing of personal data",
+            "acts": [
+              "gdpr"
+            ],
+            "query": "retention of personal data"
+          }
+        ],
+        "outside": [
+          "national rules on electronic evidence or data retention for legal proceedings",
+          "national rules on consumer protection regarding digital services"
+        ]
+      },
+      "scores": {
+        "citation_recall": 1.0,
+        "citation_precision": 0.2,
+        "abstained": 0.0
+      }
+    }
+  ]
+}

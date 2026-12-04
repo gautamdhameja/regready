@@ -33,7 +33,7 @@ if [ "$missing" = 1 ]; then
   exit 1
 fi
 
-if [ ! -f data/chunks/blocks.jsonl ] || [ ! -d data/vectors ]; then
+if [ ! -f data/chunks/blocks.jsonl ] || [ ! -d data/vectors ] || [ ! -f data/catalog/vectors.npy ]; then
   echo "No index in data/. Run the pipeline first, as README.md describes." >&2
   exit 1
 fi

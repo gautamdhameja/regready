@@ -6,7 +6,7 @@ The project compares three ways of answering: classic retrieval, an agent that u
 
 ## Status
 
-Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, BM25, dense and hybrid retrieval, reranking, query rewriting, named lookup, reference links, parent reranking and reference groups, answer generation with a local LLM (classic RAG and a hybrid mode with search and fetch tools), a chat front end, a blind frontier comparison on all 24 questions (`eval/baselines/`), a run-to-run variance study, and 20 held-out questions. See [eval/experiments.md](eval/experiments.md) for results.
+Done: corpus, eval set, parsing, cross-references, chunking, the retrieval scorer, BM25, dense and hybrid retrieval, reranking, query rewriting, a router that finds the topics of a question before searching, named lookup, reference links, parent reranking and reference groups, answer generation with a local LLM (classic RAG and a hybrid mode with search and fetch tools), a chat front end, a blind frontier comparison on all 24 questions (`eval/baselines/`), a run-to-run variance study, and 20 held-out questions. See [eval/experiments.md](eval/experiments.md) for results.
 
 Next: hand labels to validate the Claude judge (`eval/labels/`), review of the held-out questions, and the agentic mode. A first agentic mode was removed (see eval/experiments.md).
 
@@ -35,10 +35,12 @@ Each stage reads the output of the stage before it and writes its own output to 
 | Resolve cross-references | `uv run python -m regready.refs` | `data/refs/` |
 | Build chunks | `uv run python -m regready.chunk` | `data/chunks/` |
 | Embed chunks (needs the embedding server) | `uv run python -m regready.embed` | `data/vectors/` |
-| Run and score retrieval | `uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup --links 5 --parent --groups` (also `bm25` or `dense`. `--rewrite`, `--links`, `--parent` and `--groups` need `--rerank`. `dense` and `hybrid` need the embedding server, `--rerank` the reranker and `--rewrite` the LLM server) | `eval/runs/` |
-| Answer the eval questions (needs all three servers) | `uv run python -m regready.generate` (add `--fetch` for the hybrid mode, `--questions eval/held_out.toml` for the held-out set, `--tag` to keep repeated runs apart) | `eval/runs/` |
+| Write the catalog: a plain-language note on what each article and annex covers (needs the LLM server) | `uv run python -m regready.catalog` | `data/catalog/` |
+| Embed the catalog notes (needs the embedding server) | `uv run python -m regready.catalog --embed` | `data/catalog/` |
+| Run and score retrieval | `uv run python -m regready.retrieve hybrid --rerank 20 --rewrite --lookup --links 5 --parent --groups --route` (also `bm25` or `dense`. `--rewrite`, `--links`, `--parent` and `--groups` need `--rerank`, and `--route` needs `--rewrite`. `dense` and `hybrid` need the embedding server, `--rerank` the reranker and `--rewrite` and `--route` the LLM server) | `eval/runs/` |
+| Answer the eval questions (needs all three servers) | `uv run python -m regready.generate` (add `--fetch` for the hybrid mode, `--questions eval/held_out.toml` for the held-out set, `--tag` to keep repeated runs apart. `--no-route`, `--budget` and `--outside` are for experiments) | `eval/runs/` |
 
-Extraction takes a few minutes and downloads docling's layout models on the first run. Embedding takes about 8 minutes on an M4 Pro. Answer generation takes about 3 minutes, or about 10 in the hybrid mode. The other stages take seconds.
+Extraction takes a few minutes and downloads docling's layout models on the first run. Embedding takes about 8 minutes on an M4 Pro, and the catalog about 35. Answer generation takes about 6 minutes, or about 12 in the hybrid mode. The other stages take seconds.
 
 ### Model servers
 
@@ -76,7 +78,7 @@ To start the three model servers, the API and the app with one command:
 scripts/run-local.sh
 ```
 
-The script checks that llama.cpp, uv and Node.js are installed and that the pipeline has built `data/`. It downloads the models on the first run, waits for each service to be ready, and writes logs to `data/logs/`. Once everything is up, it shows the API log in the terminal, with a trace of each question: what retrieval found, what the model looked up, the citations, the time and the token counts. Press Ctrl-C to stop everything.
+The script checks that llama.cpp, uv and Node.js are installed and that the pipeline has built `data/`. It downloads the models on the first run, waits for each service to be ready, and writes logs to `data/logs/`. Once everything is up, it shows the API log in the terminal, with a trace of each question: the topics the router found, what retrieval found, what the model looked up, the citations, the time and the token counts. Press Ctrl-C to stop everything.
 
 To start them one at a time instead, start the three model servers first, then the API:
 

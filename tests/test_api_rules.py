@@ -63,7 +63,12 @@ def test_each_question_writes_a_trace(monkeypatch):
     handler = Collect()
     api.log.addHandler(handler)
     monkeypatch.setattr(api, "state", {"find": None, "chunks": None, "units": None, "client": None, "tools": "tools"})
-    monkeypatch.setattr(api, "context", lambda *args: list(PIECES[:1]))
+    def context(*args, trace):
+        trace["route"] = {"topics": [{"query": "breach notification", "acts": ["gdpr", "nis2"]}],
+                          "outside": ["national rules on reporting"]}
+        return list(PIECES[:1])
+
+    monkeypatch.setattr(api, "context", context)
 
     def answer(client, question, pieces, thinking, tools):
         pieces.append(PIECES[1])
@@ -76,6 +81,8 @@ def test_each_question_writes_a_trace(monkeypatch):
     finally:
         api.log.removeHandler(handler)
     assert lines[0] == "Question (hybrid): Who reports a breach?"
+    assert lines[1:3] == ["  Topics: breach notification (GDPR, NIS2)", "  Outside the corpus: national rules on reporting"]
+    lines = lines[2:]
     assert lines[1].startswith("  Retrieved 1 provision, 9 words, in ")
     assert lines[2:5] == ["  Looked up: NIS2 Annex I",
                           "  Answered in 2.0 s. Cites: GDPR Article 33(1); NIS2 Annex I",

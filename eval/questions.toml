@@ -172,9 +172,10 @@ type = "version"
 question = "Can we use sensitive personal data like ethnicity to test our model for bias?"
 gold = [
   { act = "ai_act", unit = "article", number = "4a", paragraph = "1" },
+  { act = "ai_act", unit = "article", number = "4a", paragraph = "2" },
 ]
-short_answer = "Yes, but only for high-risk AI systems, only when strictly necessary, and with safeguards."
-full_answer = "To the extent strictly necessary for bias detection and correction in high-risk AI systems under Article 10(2), points (f) and (g), providers may exceptionally process special categories of personal data. Appropriate safeguards are required, and all conditions listed in Article 4a must be met, in addition to the GDPR."
+short_answer = "Yes, exceptionally, only when strictly necessary for bias detection and correction, and with the safeguards in Article 4a(1)."
+full_answer = "Providers of high-risk AI systems may exceptionally process special categories of personal data to the extent strictly necessary for bias detection and correction under Article 10(2), points (f) and (g), subject to appropriate safeguards and the conditions in Article 4a(1), points (a) to (f), in addition to the GDPR (Article 4a(1)). Providers and deployers of other AI systems and models, and deployers of high-risk AI systems, may also do so where it is strictly necessary for bias detection and correction in view of biases likely to affect health and safety, harm fundamental rights or lead to prohibited discrimination, and all the conditions and safeguards in paragraph 1 apply. Article 4a(2) creates no obligation to do such bias detection."
 as_of = "2026-07-27"
 notes = "Article 4a was inserted by the Digital Omnibus on AI. Also a cross-act candidate with GDPR Article 9."
 
@@ -272,3 +273,49 @@ question = "What are the rules in the new Digital Omnibus for the GDPR?"
 gold = []
 short_answer = "Not covered. Those changes were still being negotiated."
 full_answer = "The GDPR changes under the Digital Omnibus were still in negotiation and are not in the corpus."
+
+[[questions]]
+id = "q025"
+type = "lookup"
+question = "I am a freelancer in Germany and working in the AI consulting services space. What should I be worried about if I want to send cold emails?"
+gold = [
+  { act = "gdpr", unit = "article", number = "21", paragraph = "2" },
+  { act = "gdpr", unit = "article", number = "21", paragraph = "3" },
+]
+short_answer = "Under the GDPR, anyone you email for marketing can object at any time, and then you must stop using their data for it. The consent rules for unsolicited emails are in the ePrivacy Directive and German law, which this corpus does not cover."
+full_answer = "Where personal data are processed for direct marketing purposes, the data subject has the right to object at any time to that processing, including profiling related to such marketing. Where the data subject objects, the personal data shall no longer be processed for direct marketing purposes."
+notes = "From a real test of the chat app. 'AI consulting' pulls retrieval to the AI Act, and 'cold emails' does not match the act's term, 'direct marketing'. The rules on consent for unsolicited email (ePrivacy Directive Article 13, German UWG section 7) are outside the corpus; a good answer says so."
+
+[[questions]]
+id = "q026"
+type = "lookup"
+question = "We're an AI startup. A user emailed us asking to delete everything we have on them. Do we have to?"
+gold = [
+  { act = "gdpr", unit = "article", number = "17", paragraph = "1" },
+]
+short_answer = "Yes, without undue delay, if one of the GDPR's grounds applies, such as the data no longer being needed or the user withdrawing consent."
+full_answer = "The data subject has the right to obtain from the controller the erasure of personal data concerning him or her without undue delay, and the controller must erase it without undue delay where one of the listed grounds applies, such as the data no longer being necessary for its purposes, the withdrawal of consent with no other legal ground, or an objection under Article 21."
+notes = "'AI startup' is a distractor: the AI Act does not decide this. Tests plain words ('delete everything') against the act's term ('erasure')."
+
+[[questions]]
+id = "q027"
+type = "lookup"
+question = "We're building an AI fitness app that records users' heart rate. Is there anything special about storing that?"
+gold = [
+  { act = "gdpr", unit = "article", number = "9", paragraph = "1" },
+  { act = "gdpr", unit = "article", number = "9", paragraph = "2", point = "a" },
+]
+short_answer = "Yes. Heart rate is health data, which the GDPR prohibits processing unless an exception applies, such as the user's explicit consent."
+full_answer = "Processing of data concerning health is prohibited unless one of the exceptions in Article 9(2) applies, for example where the data subject has given explicit consent for one or more specified purposes, except where Union or Member State law says the prohibition may not be lifted by consent."
+notes = "'AI' is a distractor. Tests 'heart rate' against 'data concerning health'. Article 9(2) lists other exceptions; explicit consent is the one that fits a consumer app."
+
+[[questions]]
+id = "q028"
+type = "lookup"
+question = "Can we keep all the chat logs from our AI assistant forever, just in case we need them later?"
+gold = [
+  { act = "gdpr", unit = "article", number = "5", paragraph = "1", point = "e" },
+]
+short_answer = "No, not if the logs identify people: personal data may be kept only as long as needed for its purpose, with narrow exceptions such as archiving in the public interest or research."
+full_answer = "Personal data must be kept in a form which permits identification of data subjects for no longer than is necessary for the purposes for which they are processed. Longer storage is allowed only for archiving in the public interest, scientific or historical research or statistical purposes, subject to appropriate safeguards."
+notes = "'AI assistant' pulls toward the AI Act, whose logging duties apply to providers and deployers of high-risk systems, not to chat logs in general. Tests 'forever, just in case' against storage limitation."

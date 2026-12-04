@@ -22,8 +22,8 @@ Response:
   mode                            the mode that answered
   seconds                         time to retrieve and answer
 
-Each question writes trace lines to the log: the question and mode, what
-retrieval found, what the model looked up, and the answer's citations,
+Each question writes trace lines to the log: the question and mode, the
+topics the router found (see route.py), what retrieval found, what the model looked up, and the answer's citations,
 time and token counts.
 
 The embedding, reranker and LLM servers must be running (see README.md).
@@ -43,9 +43,9 @@ from fastapi import FastAPI
 from openai import OpenAI
 from pydantic import BaseModel, StringConstraints
 
-from regready.corpus import ACTS, eurlex_url
-from regready.generate import (GROUPS, LEVEL, LINKS, LOOKUP, PARENT, RERANK, RETRIEVER, REWRITE, SERVER, Tools,
-                               answer, cited, context)
+from regready.corpus import ACTS, NAME_BY_KEY, eurlex_url
+from regready.generate import (GROUPS, LEVEL, LINKS, LOOKUP, PARENT, RERANK, RETRIEVER, REWRITE, ROUTE, SERVER,
+                               Tools, answer, cited, context)
 from regready.retrieve import CHUNKS, Units, build, expand
 from regready.score import load_units
 from regready.sheet import provision
@@ -66,7 +66,7 @@ state: dict = {}
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    find, _, _ = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP, LINKS, PARENT, GROUPS)
+    find, _, _ = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP, LINKS, PARENT, GROUPS, ROUTE)
     units = Units(load_units([act.key for act in ACTS]))
     state.update(chunks=chunks, find=find, units=units, client=OpenAI(base_url=f"{SERVER}/v1", api_key="local"),
                  tools=Tools(units, lambda query: expand([chunks[i] for i in find(query)], LEVEL, units)))
@@ -114,8 +114,14 @@ def names(cites: list[str]) -> str:
 def ask(q: Question) -> dict:
     started = time.perf_counter()
     log.info("Question (%s): %s", q.mode, short(q.question))
-    pieces = context(q.question, state["find"], state["chunks"], state["units"])
+    trace: dict = {}
+    pieces = context(q.question, state["find"], state["chunks"], state["units"], trace=trace)
     retrieved = len(pieces)
+    if "route" in trace:
+        log.info("  Topics: %s", "; ".join(f"{t['query']} ({', '.join(NAME_BY_KEY[a] for a in t['acts'])})"
+                                           for t in trace["route"]["topics"]) or "none")
+        if trace["route"]["outside"]:
+            log.info("  Outside the corpus: %s", "; ".join(trace["route"]["outside"]))
     log.info("  Retrieved %d %s, %d words, in %.1f s", retrieved, "provision" if retrieved == 1 else "provisions",
              sum(p["words"] for p in pieces), time.perf_counter() - started)
     tools = state["tools"] if q.mode == "hybrid" else None

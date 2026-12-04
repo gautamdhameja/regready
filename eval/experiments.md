@@ -430,3 +430,89 @@ Findings:
 - Errors common to both: missing exceptions (h012, Article 50(2); h013, joining an existing sandbox) and a wrong citation for "applies through national law" (h016, NIS2 Article 34(6)).
 
 Runs: `runs/2026-12-02_answers_..._final.json`, `_fetch_final`, `_held-out` and `_fetch_held-out`. Sheet and scores: `judge/2026-12-02_held-out*`.
+
+## 2026-12-02: A question with a misleading term: three fixes dropped
+
+A user asked: "I am a freelancer in Germany and working in the AI consulting services space. What should I be worried about if I want to send cold emails?" The answer said no AI Act provision covers this and never mentioned the GDPR. Four lookup questions in plain user language were added to the tuning set: q025 (cold emails, GDPR Article 21(2) and (3)), q026 (delete everything, Article 17(1)), q027 (heart rate data, Article 9(1) and 9(2)(a)) and q028 (keep chat logs, Article 5(1)(e)).
+
+Cause: the reranker scores every candidate against the original question, where "AI consulting" outweighs "cold emails". The context held 13 AI Act pieces. GDPR Article 21(3) ranked 42nd and 21(2) ranked 77th. The rewritten queries were generic.
+
+Three fixes, scored at paragraph level as recall within 1,500 words. The baseline is the final settings above.
+
+| Variant | Tuning (23 scored) | Held-out (17 scored) | All 40 |
+|---|---|---|---|
+| Baseline | 0.870 | 0.971 | 0.913 |
+| Each rewrite's top 2 reranked chunks placed after the top chunk, plus a rewrite prompt clause | 0.946 | 0.868 | 0.913 |
+| Same, top 1 per rewrite | 0.891 (without the clause) | | |
+| Rewrite prompt clause alone | about the baseline | 0.971 | |
+| Reciprocal rank fusion of the reranked lists for the question and each rewrite, question weighted 2 | 0.826 | 0.985 | 0.894 |
+
+The prompt clause asked the rewriter to "name the legal concept that an everyday activity falls under".
+
+All three were dropped. None beats the baseline once the held-out set counts. Placing each rewrite's best chunks near the top fixed q025 on the tuning set, but on single-topic held-out questions the extra chunks pushed gold provisions out of the word budget (h004, h006, h017). Fusion fixed the held-out set and q025 but lost q003 and q004.
+
+Also dropped on the way: a rewrite prompt saying who the user is is only context (broke q016), and ranking by the highest reranker score over the question and its rewrites (lookup recall 0.5). Reranker scores from different queries are not on the same scale.
+
+Next: a step before rewriting that works out which topics the question is about and which parts of the corpus cover each, from a catalog built at indexing time. See the next section.
+
+## 2026-12-03: A catalog, a router and a larger context
+
+### Catalog
+
+At indexing time, the local LLM reads each article and annex and writes a note: one plain sentence on what it covers, and 3 to 6 everyday situations in which someone would need it (`catalog.py`). Provisions over 600 words are split into windows with a note each. One note for all of GDPR Article 4 named only "profiling", one of 26 definitions. The result is 503 notes over 395 articles and annexes, written in about 35 minutes. The notes are embedded for search. They are used only to find provisions, never as context for answers.
+
+Two prompt fixes on the way. The prompt's own example situations ("a hiring tool that ranks CVs") turned up in notes for unrelated articles, so the examples were removed. A definitions window named one term, so the prompt now asks for every term defined.
+
+### Router
+
+Before searching, the LLM gets the question and a short catalog of the five acts: each act's subject matter and scope (from the notes on its Articles 1 and 2) and its chapter titles. It returns the topics the question asks about, with the acts that may cover each and a search query (`route.py`). Facts about the user, such as "AI consulting", are context, not topics.
+
+The router reads the questions well. For the cold-email question it returns one topic, the GDPR, "direct marketing". It splits q004 (AI Act and GDPR) and h015 (GDPR DPIA and high-risk AI) into two topics. The other questions get one topic each, mostly with the right acts. On q017 (hiring tool) it names only the AI Act and misses the GDPR.
+
+Each topic gets its own ranking: the top 10 chunks of its query from its acts, plus the paragraphs of its 3 best catalog notes, reranked against the topic's query. How to merge that ranking with the question's own ranking was tested at paragraph level, recall within the word budget, on all 40 scored questions:
+
+| Merge | 1,500 words | 2,000 words | 3,000 words |
+|---|---|---|---|
+| None (baseline) | 0.913 | 0.931 | 0.950 |
+| Only when 2 or more topics | 0.913 | | |
+| Take turns with the question's ranking | 0.881 | 0.949 | 0.994 |
+| Each topic's top 2 after the top chunk | 0.876 | | |
+| Each topic's top 3 after the top chunk | 0.912 | 0.969 | 1.000 |
+
+At 1,500 words every merge only moves misses around: the router finds the right provisions, and the budget has no room left for them. At 3,000 words the top-3 merge finds every gold provision on both sets. The baseline at 3,000 still misses q025 and q028, so the router does what the larger budget alone does not.
+
+### Answers
+
+Answers at temperature 0.2, classic mode, one run per setting. A blind Claude Opus 5.5 subagent scored the router at 3,000 words against the baseline at 1,500. Sheets and scores: `judge/2026-12-03_route_*`.
+
+| | Baseline, 1,500 | Baseline, 3,000 | Router, 3,000 |
+|---|---|---|---|
+| Citation recall, 40 answerable | 0.900 | 0.925 | 0.956 |
+| Wrong abstentions | 2 | 1 | 0 |
+| Correct abstentions, 8 unanswerable | 7 | 7 | 6 |
+| Seconds per answer, tuning | 9.3 | 12.7 | 12.5 |
+| Judge, tuning answerable (of 138) | 112 | | 127 |
+| Judge, held-out answerable (of 102) | 94 | | 97 |
+| Judge, unanswerable scope + use (of 32) | 28 | | 24 |
+
+- The tuning gain, 15 points, is well above the judge's noise of about 3. q025 (cold emails) 5 against 0, q028 (chat logs) 6 against 1, q011 (CV screening) 6 against 0, q017 (hiring tool) 5 against 3.
+- The held-out gain, 3 points, is within the noise. Retrieval on the held-out set was already near complete.
+- With more text, the model abstains less: unanswerable scores fell by 4. On h020 it answered from AI Act Article 53(1) as if that were the code of practice.
+
+Kept as the default: the router, the top-3 merge and a 3,000-word budget. The kept router prompt is the one with the outside list below. It changes some topic queries. The `--outside` runs used it: citation recall 0.989 on tuning and 0.951 on held-out, against 0.960 and 0.951 above. `--no-route` and `--budget` turn them back for experiments.
+
+### Hybrid mode with the new defaults
+
+The hybrid mode uses the same retrieval, so it gets the router and the 3,000-word budget too. Against the hybrid runs of the final settings: citation recall 0.969 against 0.956 on the 24 tuning questions both ran, and 0.951 against 1.0 on held-out (h014, h016). On the four new tuning questions it finds the gold for q025, q026 and q028. Judged blind on the held-out set (`judge/2026-12-03_hybrid_held-out*`): answerable 96 against 96, unanswerable scope and use 12 against 10. It is slower: 32 seconds per answer on tuning against 23, and 26 on held-out against 19.
+
+### Outside the corpus: dropped from answers
+
+The router also lists other law the question likely depends on that is not in the corpus, as areas of law in plain words. A first version named specific laws from memory, one of them out of date (the German Telemedia Act, replaced in 2021), and listed NIS2 as outside. The prompt now asks for areas of law only, and entries that name a corpus act are dropped.
+
+With `--outside`, the answer prompt lists these and tells the model to say the provisions do not cover that part. Judged blind against the router run without it (`judge/2026-12-03_outside_*`): tuning 125 against 130, held-out 95 against 95, unanswerable 24 against 25. On q025 it does what it should, 6 against 4: the answer says the consent rules for unsolicited email sit in ePrivacy and national law. But it adds loose guesses to ordinary questions, such as "national consumer protection laws" for q003, and gains nothing overall. Off by default. The list is still recorded with each answer.
+
+### Gold problem: q015
+
+Two judges found that q015's gold answer is wrong. AI Act Article 4a(2) also lets deployers of high-risk systems and providers and deployers of other AI systems process special category data for bias detection, under the Article 4a(1) conditions. The gold said "only for high-risk AI systems". The earlier note that answers cite 4a(2) "where 4a(1) applies" was partly the gold's error.
+
+The gold now cites Article 4a(1) and 4a(2), and the answers cover both. Runs scored before this change score q015 against the old gold.

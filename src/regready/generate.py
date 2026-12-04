@@ -44,13 +44,13 @@ from openai.types.chat import ChatCompletion
 from regready.corpus import ACTS
 from regready.embed import server_model
 from regready.parse import LOCATION, make_cite
-from regready.retrieve import CHUNKS, Units, build, expand
+from regready.retrieve import CHUNKS, Find, Units, build, expand
 from regready.rewrite import SERVER
 from regready.score import (QUESTIONS, load_questions, load_units, summarize_answers, score_answer, within_budget,
                             write_answers)
 
-RETRIEVER, RERANK, REWRITE, LOOKUP, LINKS, PARENT, GROUPS = "hybrid", 20, True, True, 5, True, True
-LEVEL, BUDGET = "paragraph", 1500
+RETRIEVER, RERANK, REWRITE, LOOKUP, LINKS, PARENT, GROUPS, ROUTE = "hybrid", 20, True, True, 5, True, True, True
+LEVEL, BUDGET = "paragraph", 3000
 
 SYSTEM = """You answer questions about EU digital regulations: the AI Act, GDPR, DORA, NIS2 and the Data Act.
 
@@ -132,9 +132,17 @@ MARKER = re.compile(rf"\[{CITE}(?:[;,] ?{CITE})*\]")
 NUMBER = re.compile(r"(?<![(\d])\d+")
 
 
-def prompt(question: str, pieces: list[dict]) -> str:
+def prompt(question: str, pieces: list[dict], outside: list[str] | None = None) -> str:
+    """The user message: the numbered provisions and the question. outside
+    lists law the router thinks the question also depends on that is not
+    in the corpus (see route.py)."""
     sources = "\n\n".join(f"[{n}] {p['text']}" for n, p in enumerate(pieces, start=1))
-    return f"Provisions:\n\n{sources}\n\nQuestion: {question}"
+    text = f"Provisions:\n\n{sources}\n\nQuestion: {question}"
+    if outside:
+        text += ("\n\nThe answer may also depend on law that is not in these provisions: " + "; ".join(outside)
+                 + ". If it does, say that the provisions do not cover that part and name that law as the source "
+                   "to check. Do not say what it contains.")
+    return text
 
 
 def cited(result: dict, pieces: list[dict]) -> tuple[list[dict], list[int]]:
@@ -146,10 +154,11 @@ def cited(result: dict, pieces: list[dict]) -> tuple[list[dict], list[int]]:
     return valid, [n for n in numbers if not 1 <= n <= len(pieces)]
 
 
-def context(question: str, find, chunks: list[dict], units: Units) -> list[dict]:
+def context(question: str, find: Find, chunks: list[dict], units: Units, budget: int = BUDGET,
+            trace: dict | None = None) -> list[dict]:
     """The context pieces for a question: retrieved chunks, expanded to
     paragraphs and cut to the word budget."""
-    return within_budget(expand([chunks[i] for i in find(question)], LEVEL, units), BUDGET)
+    return within_budget(expand([chunks[i] for i in find(question, trace)], LEVEL, units), budget)
 
 
 def complete(client: OpenAI, messages: list[Any], thinking: bool, sampling: dict,
@@ -270,16 +279,17 @@ def fetch_round(client: OpenAI, messages: list[dict], pieces: list[dict], tools:
 
 
 def answer(client: OpenAI, question: str, pieces: list[dict], thinking: bool, sampling: dict | None = None,
-           tools: Tools | None = None) -> dict:
+           tools: Tools | None = None, outside: list[str] | None = None) -> dict:
     """Answer a question from the pieces.
 
-    tools   if given, the model may first search for or fetch provisions it
-            is missing (hybrid mode). New pieces are appended to pieces.
+    tools    if given, the model may first search for or fetch provisions it
+             is missing (hybrid mode). New pieces are appended to pieces.
+    outside  law the question may depend on that is not in the corpus.
     """
     sampling = sampling or SAMPLING[thinking]
     started = time.perf_counter()
     messages = [{"role": "system", "content": system_prompt(fetch=tools is not None)},
-                {"role": "user", "content": prompt(question, pieces)}]
+                {"role": "user", "content": prompt(question, pieces, outside)}]
     extra = {}
     tokens = [0, 0]
     if tools is not None:
@@ -299,13 +309,18 @@ def main() -> None:
     parser.add_argument("--tag", help="added to the run name")
     parser.add_argument("--questions", type=Path, default=QUESTIONS, help="the question file")
     parser.add_argument("--fetch", action="store_true", help="let the model fetch provisions it is missing (hybrid)")
+    parser.add_argument("--no-route", dest="route", action="store_false",
+                        help="do not route the question to topics first (see route.py)")
+    parser.add_argument("--budget", type=int, default=BUDGET, help="context words")
+    parser.add_argument("--outside", action="store_true",
+                        help="tell the model which law outside the corpus the router expects (needs --route)")
     args = parser.parse_args()
     sampling = dict(SAMPLING[args.thinking])
     if args.temperature is not None:
         sampling["temperature"] = args.temperature
 
     chunks = [json.loads(line) for line in open(CHUNKS)]
-    find, details, name = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP, LINKS, PARENT, GROUPS)
+    find, details, name = build(RETRIEVER, RERANK, chunks, REWRITE, LOOKUP, LINKS, PARENT, GROUPS, args.route)
     units_list = load_units([act.key for act in ACTS])
     units = Units(units_list)
     client = OpenAI(base_url=f"{SERVER}/v1", api_key="local")
@@ -315,27 +330,30 @@ def main() -> None:
     results = []
     for q in questions:
         started = time.perf_counter()
-        pieces = context(q["question"], find, chunks, units)
+        trace: dict = {}
+        pieces = context(q["question"], find, chunks, units, args.budget, trace)
         retrieval_seconds = round(time.perf_counter() - started, 1)
-        result = answer(client, q["question"], pieces, args.thinking, sampling, tools if args.fetch else None)
+        outside = trace.get("route", {}).get("outside") if args.outside else None
+        result = answer(client, q["question"], pieces, args.thinking, sampling, tools if args.fetch else None, outside)
         sources, invalid = cited(result, pieces)
         record = {"id": q["id"], "type": q["type"], "question": q["question"],
                   "context": [p["cite"] for p in pieces], "context_words": sum(p["words"] for p in pieces),
                   **result, "cited": [p["cite"] for p in sources], "invalid_markers": invalid,
-                  "retrieval_seconds": retrieval_seconds}
+                  "retrieval_seconds": retrieval_seconds, **trace}
         record["scores"] = score_answer(q, result["abstain"], sources, units_list)
         results.append(record)
         print(f"{q['id']} {q['type']:12} abstain={record['abstain']!s:5} {record['seconds']:5.1f}s "
               f"cited={record['cited']} {record['scores']}")
 
-    name = f"answers_{name}_{LEVEL}{BUDGET}" + ("_thinking" if args.thinking else "")
+    name = f"answers_{name}_{LEVEL}{args.budget}" + ("_thinking" if args.thinking else "")
     name += "_fetch" if args.fetch else ""
+    name += "_outside" if args.outside else ""
     if args.temperature is not None:
         name += f"_t{args.temperature:g}"
     if args.tag:
         name += f"_{args.tag}"
     settings = {"questions": str(args.questions), "retrieval": {"retriever": RETRIEVER, **details},
-                "expansion": LEVEL, "budget": BUDGET,
+                "expansion": LEVEL, "budget": args.budget,
                 "llm": {"model": server_model(SERVER), "thinking": args.thinking, "sampling": sampling,
                         "system_prompt": system_prompt(args.fetch), "schema": SCHEMA,
                         "fetch": {"tools": [SEARCH_TOOL, FETCH_TOOL], "search_results": SEARCH_RESULTS, "ask": FETCH_ASK, "rounds": FETCH_ROUNDS, "calls": FETCH_CALLS,
